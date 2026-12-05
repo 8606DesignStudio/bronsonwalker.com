@@ -147,8 +147,8 @@ function drawLabel(b, n, parent, editing) {
         const blank = !str && editing && hint;
         el('text', { x: end, y, class: blank ? `${cls} blank` : cls, 'text-anchor': left ? 'start' : 'end' }, g).textContent = blank || str;
     };
-    text('name', b.ly - 12, b.name, 'add label');
-    text('sub', b.ly + 26, b.sub, 'add description');
+    text('name', b.ly - 13, b.name, 'add label');
+    text('sub', b.ly + 31, b.sub, 'add description');
 }
 
 let generation = 0;
