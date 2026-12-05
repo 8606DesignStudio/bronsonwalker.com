@@ -1,5 +1,6 @@
 // Virtual Adventures Scene Engine — bronsonwalker.com
 import { scenes, initialScene } from './data/scenes.js';
+import { mountTree } from './tree/tree.js';
 
 // ── Scene map + pre-built containers ─────────────────────────────────────────
 const sceneMap = {};
@@ -272,6 +273,20 @@ const overlayHandlers = {
             }, { passive: false });
 
             return null; // no document-level listeners to clean up
+        }
+    },
+
+    // ── Berry tree (linktree scene) ───────────────────────────────────────────
+    'berry-tree': {
+        mount(container) {
+            const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            svg.id = 'tree';
+            svg.setAttribute('preserveAspectRatio', 'xMidYMin slice'); // matches .cockpit-img: cover, top
+            const glasses = document.createElement('button');
+            glasses.className = 'glasses-btn';
+            glasses.textContent = 'Glasses on';
+            container.append(svg, glasses);
+            mountTree(svg, glasses).catch(e => console.error('Failed to load the tree:', e));
         }
     },
 

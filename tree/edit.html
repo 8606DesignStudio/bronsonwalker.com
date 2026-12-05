@@ -5,6 +5,7 @@
     <title>Tree Editor</title>
     <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital@1&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="tree.css">
+    <link rel="stylesheet" href="hud.css">
     <style>
         /* The page itself is identical to the visitor view; editing happens right on it. */
         #tree { touch-action: none; }
@@ -27,7 +28,9 @@
         import { render, el, LABEL_WIDTH } from './tree.js';
         const $ = id => document.getElementById(id);
         const svg = $('tree');
-        const data = await (await fetch('tree.json', { cache: 'no-store' })).json();
+        const current = async () => (await fetch('tree.json', { cache: 'no-store' })).text();
+        let loaded = await current();
+        const data = JSON.parse(loaded);
         let drag = null, guide = null, queued = false, dirty = false;
 
         async function draw() {
@@ -128,10 +131,19 @@
             setTimeout(() => svg.classList.remove('waking'), 1800);
         };
 
+        // Save publishes to the public site, so an out-of-date tab must not win.
         $('save').onclick = async () => {
-            const res = await fetch('save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data, null, 1) }).catch(() => null);
-            if (res && res.ok) { dirty = false; $('status').textContent = 'Saved'; }
-            else $('status').textContent = 'Save failed: open this page with tree_editor.py';
+            const status = text => $('status').textContent = text;
+            try {
+                if (await current() !== loaded) return status('The tree changed since you opened this. Refresh first.');
+                status('Publishing...');
+                const body = JSON.stringify(data, null, 1);
+                const res = await fetch('save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
+                if (!res.ok) throw new Error();
+                loaded = body;
+                dirty = false;
+                status(await res.text());
+            } catch { status('Save failed: open this page with tree_editor.py'); }
         };
         window.addEventListener('beforeunload', e => { if (dirty) e.preventDefault(); });
 

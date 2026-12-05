@@ -31,7 +31,7 @@ export const scenes = [
     id: 'linktree',
     image: 'assets/BonsaiTree.png',
     imageAlt: 'Bonsai Tree',
-    overlay: null,
+    overlay: 'berry-tree',
     buttons: [
       { type: 'nav', label: 'Back', className: 'turn-around-btn', target: 'door' }
     ]

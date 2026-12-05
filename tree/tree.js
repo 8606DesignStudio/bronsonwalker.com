@@ -154,7 +154,7 @@ export async function render(svg, data, editing = false) {
     const next = document.createDocumentFragment();
     const defs = el('defs', {}, next);
     el('feGaussianBlur', { stdDeviation: 7 }, el('filter', { id: 'soft', x: '-60%', y: '-60%', width: '220%', height: '220%' }, defs));
-    el('image', { href: data.image, x: 0, y: 0, width: data.width, height: data.height }, next);
+    el('image', { href: new URL(data.image, import.meta.url).href, x: 0, y: 0, width: data.width, height: data.height }, next);
     const world = el('g', { id: 'world' }, next);
     const hud = el('g', { id: 'hud' }, next);
     for (const b of data.berries) await drawBerry(b, data.light, world);
@@ -162,4 +162,38 @@ export async function render(svg, data, editing = false) {
     if (mine !== generation) return; // a newer render started while we shaded
     svg.setAttribute('viewBox', `0 0 ${data.width} ${data.height}`);
     svg.replaceChildren(next);
+}
+
+// Everything a visitor can do. Used by /tree and by the main site's Linktree scene.
+export async function mountTree(svg, button) {
+    const res = await fetch(new URL('tree.json', import.meta.url), { cache: 'no-store' });
+    const data = await res.json();
+    await render(svg, data);
+
+    function wear(on) {
+        svg.classList.toggle('on', on);
+        button.textContent = on ? 'Glasses off' : 'Glasses on';
+    }
+    wear(false);
+    button.addEventListener('click', () => wear(!svg.classList.contains('on')));
+    // a beat of plain tree first, each time the tree comes into view
+    let timer;
+    new IntersectionObserver(([seen]) => {
+        clearTimeout(timer);
+        if (seen.isIntersecting) timer = setTimeout(() => wear(true), 1200);
+        else wear(false);
+    }).observe(svg);
+
+    const find = e => {
+        const g = e.target.closest('[data-id]');
+        return g && data.berries.find(b => b.id === g.dataset.id);
+    };
+    svg.addEventListener('click', e => {
+        const b = find(e);
+        if (b && b.url) window.open(b.url, '_blank', 'noopener');
+    });
+    svg.addEventListener('pointerover', e => {
+        const b = find(e);
+        svg.querySelectorAll('.tag').forEach(t => t.classList.toggle('hot', !!b && t.dataset.id === b.id));
+    });
 }
