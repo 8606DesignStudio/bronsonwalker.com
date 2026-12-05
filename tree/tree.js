@@ -7,7 +7,7 @@ import * as sound from './sound.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const S = 192; // berry texture size, px
-export const LABEL_WIDTH = 325; // underline length, photo px
+export const LABEL_WIDTH = 285; // underline length, photo px
 
 export function el(tag, attrs = {}, parent) {
     const e = document.createElementNS(NS, tag);
@@ -142,13 +142,13 @@ function drawLabel(b, n, parent, editing) {
         class: 'leader', pathLength: 1
     }, g);
     el('circle', { cx: b.lx, cy: b.ly, r: 3.5, class: 'node' }, g);
-    el('rect', { x: Math.min(b.lx, end), y: b.ly - 55, width: w, height: 110, class: 'hit' }, g);
+    el('rect', { x: Math.min(b.lx, end), y: b.ly - 55, width: w, height: 104, class: 'hit' }, g);
     const text = (cls, y, str, hint) => {
         const blank = !str && editing && hint;
         el('text', { x: end, y, class: blank ? `${cls} blank` : cls, 'text-anchor': left ? 'start' : 'end' }, g).textContent = blank || str;
     };
     text('name', b.ly - 13, b.name, 'add label');
-    text('sub', b.ly + 40, b.sub, 'add description');
+    text('sub', b.ly + 36, b.sub, 'add description');
 }
 
 let generation = 0;

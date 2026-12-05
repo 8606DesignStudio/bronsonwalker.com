@@ -8,7 +8,7 @@
 .node { fill: #F5B800; }
 .tag text { fill: #F5B800; }
 .tag .name { font: 700 32px Nunito, sans-serif; letter-spacing: .16em; text-transform: uppercase; }
-.tag .sub { font: italic 39px 'EB Garamond', serif; fill: #ffd873; }
+.tag .sub { font: italic 34px 'EB Garamond', serif; fill: #ffd873; }
 .hit { fill: transparent; }
 .berry, .tag { cursor: pointer; }
 .tag { transition: opacity .35s; }
