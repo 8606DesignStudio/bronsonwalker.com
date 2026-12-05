@@ -121,7 +121,8 @@ async function drawBerry(b, light, parent) {
         cx: b.x - L[0] * r * .55, cy: b.y - L[1] * r * .55, rx: r * 1.02, ry: r * .96,
         fill: '#000', opacity: .55, filter: 'url(#soft)'
     }, g);
-    const sx = (rand() - .5) * r * .9;
+    // stems lean in toward the trunk, which is the side away from the label
+    const sx = (b.lx < b.x ? 1 : -1) * r * (.25 + rand() * .2);
     const stem = `M ${b.x} ${b.y - r * .9} q ${sx * .2} ${-r * .45} ${sx} ${-r * .75}`;
     el('path', { d: stem, stroke: '#3b2a17', 'stroke-width': 4, fill: 'none', 'stroke-linecap': 'round' }, g);
     el('path', { d: stem, stroke: light.color, 'stroke-width': 1.2, opacity: .45, fill: 'none', transform: `translate(${Math.sign(L[0]) * 1.2} 0)` }, g);
