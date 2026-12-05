@@ -5,6 +5,7 @@
 
 const NS = 'http://www.w3.org/2000/svg';
 const S = 192; // berry texture size, px
+export const LABEL_WIDTH = 235; // underline length, photo px
 
 export function el(tag, attrs = {}, parent) {
     const e = document.createElementNS(NS, tag);
@@ -129,7 +130,7 @@ async function drawBerry(b, light, parent) {
 
 function drawLabel(b, n, parent, editing) {
     const g = el('g', { class: 'tag', 'data-id': b.id, style: `--d:${n * .14}s` }, parent);
-    const ring = b.r + 8, left = b.lx < b.x, w = 235;
+    const ring = b.r + 8, left = b.lx < b.x, w = LABEL_WIDTH;
     el('circle', { cx: b.x, cy: b.y, r: ring, class: 'ring' }, g);
     el('circle', { cx: b.x, cy: b.y, r: ring + 6, class: 'ticks', 'stroke-dasharray': `${ring * .5} ${ring * 1.07}` }, g);
     const a = Math.atan2(b.ly - b.y, b.lx - b.x);
