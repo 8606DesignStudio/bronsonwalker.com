@@ -140,18 +140,6 @@ const VOICES = {
     deep(ctx, noise, out, t, b) {
         [[140, 40, 1.5], [210, 55, 1.3], [315, 65, .8], [423, 70, .35]].forEach(([f, q, g]) => bed(ctx, noise, out, t, b, 'bandpass', f, q, g, .012));
     },
-    // B: ballast. The hum of an old tube struggling awake, with soft glass in it.
-    ballast(ctx, noise, out, t, b) {
-        [[120, 18, .9], [240, 22, .7], [360, 28, .45], [480, 30, .25]].forEach(([f, q, g]) => bed(ctx, noise, out, t, b, 'bandpass', f, q, g, .018));
-        b.strikes.forEach(k => hiss(ctx, noise, out, t + k.at + vary(.2, .2), 'bandpass', vary(1150, .12), 38, .2 * k.force, .018, .32));
-    },
-    // C: hull breath. Pressurised air that opens and closes with the light.
-    breath(ctx, noise, out, t, b) {
-        const f = bed(ctx, noise, out, t, b, 'lowpass', 500, 4, .13, 0);
-        f.frequency.cancelScheduledValues(t);
-        f.frequency.setValueCurveAtTime(b.curve.map(v => vary(230 + 800 * v, .04)), t, b.length);
-        bed(ctx, noise, out, t, b, 'bandpass', 105, 7, .3, .05);
-    },
     // D: glass chorus. Each label wakes a soft ringing that overlaps the last.
     glass(ctx, noise, out, t, b) {
         bed(ctx, noise, out, t, b, 'bandpass', 311, 50, .5, .01);
@@ -161,17 +149,33 @@ const VOICES = {
             hiss(ctx, noise, out, t + k.at + vary(.34, .15), 'bandpass', vary(notes[n % notes.length] / 2, .01), 60, .55 * k.force, .08, .55);
         });
     },
-    // E: submerged tube. Sonar underneath, a fine irregular sputter riding the light.
-    submerged(ctx, noise, out, t, b) {
-        [[210, 45, 1.1], [316, 55, .55]].forEach(([f, q, g]) => bed(ctx, noise, out, t, b, 'bandpass', f, q, g, .015));
-        for (let at = 0; at < b.length - .1; at += .012 + Math.random() * .045) {
-            const lit = b.curve[Math.floor(at / STEP)];
-            if (lit > .12) hiss(ctx, noise, out, t + at, 'bandpass', vary(950, .3), 3, .075 * lit * (.3 + Math.random()), .006, .035);
-        }
+    // B: pipes over sonar. A's floor, with glass pipes tuned to its own harmonics.
+    sonarPipes(ctx, noise, out, t, b) {
+        VOICES.deep(ctx, noise, out, t, b);
+        const notes = [630, 840, 1050, 945, 1260, 560];
+        b.strikes.forEach((k, n) => hiss(ctx, noise, out, t + k.at + vary(.09, .3), 'bandpass', vary(notes[n % notes.length], .006), 100, .5 * k.force, .16, .85));
+    },
+    // C: pipe organ. Held pipes in slightly out-of-tune pairs, so they slowly beat;
+    // each label leans a little more breath into its own pipe.
+    organ(ctx, noise, out, t, b) {
+        [[210, 70, .8], [315, 80, .5]].forEach(([f, q, g]) => bed(ctx, noise, out, t, b, 'bandpass', f, q, g, .008));
+        [622, 831].forEach(f => [1, 1.007].forEach(k => bed(ctx, noise, out, t, b, 'bandpass', f * k, 110, .32, .004)));
+        const notes = [415, 554, 622, 466, 740, 370];
+        b.strikes.forEach((k, n) => [1, 1.008].forEach(d => hiss(ctx, noise, out, t + k.at, 'bandpass', vary(notes[n % notes.length], .005) * d, 85, .38 * k.force, .24, .7)));
+    },
+    // E: deep glass. The chorus an octave down, each pipe sagging in pitch as it
+    // fades, over a faint sonar floor.
+    deepGlass(ctx, noise, out, t, b) {
+        [[140, 40, .7], [210, 55, .55]].forEach(([f, q, g]) => bed(ctx, noise, out, t, b, 'bandpass', f, q, g, .012));
+        const notes = [311, 415, 370, 523, 466, 277];
+        b.strikes.forEach((k, n) => [[1, 80, .85, 1.05], [2.003, 100, .45, .6], [3.01, 110, .18, .35]].forEach(([h, q, g, ring]) => {
+            const f = hiss(ctx, noise, out, t + k.at + .05, 'bandpass', vary(notes[n % notes.length] * h, .006), q, g * k.force, .13, ring);
+            f.frequency.exponentialRampToValueAtTime(notes[n % notes.length] * h * .975, t + k.at + .18 + ring);
+        }));
     }
 };
 
-const TRIM = { glass: 2.4, submerged: 1.7 }; // evens out loudness between candidates
+const TRIM = { glass: 2.4, sonarPipes: 1, organ: 1.7, deepGlass: 1.5 }; // evens out loudness between candidates
 
 let voice = 'tube';
 export function use(name) { voice = name; }

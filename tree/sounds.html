@@ -18,7 +18,7 @@
         const svg = document.getElementById('tree'), glasses = document.getElementById('glasses');
         await mountTree(svg, glasses);
         let timer;
-        for (const [name, title] of [['deep', 'A: Deep sonar'], ['ballast', 'B: Ballast'], ['breath', 'C: Hull breath'], ['glass', 'D: Glass chorus'], ['submerged', 'E: Submerged'], ['tube', 'First try']]) {
+        for (const [name, title] of [['deep', 'A: Deep sonar'], ['sonarPipes', 'B: Pipes over sonar'], ['organ', 'C: Pipe organ'], ['glass', 'D: Glass chorus'], ['deepGlass', 'E: Deep glass'], ['tube', 'First try']]) {
             const b = document.createElement('button');
             b.className = 'btn';
             b.style.position = 'static';
