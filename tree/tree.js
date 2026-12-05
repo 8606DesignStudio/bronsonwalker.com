@@ -65,7 +65,10 @@ export function lightVector(b, light) {
 }
 
 // Shade the icon as a sphere sitting in the photo's light.
+const shaded = new Map(); // dragging a label shouldn't re-light every berry
 async function shade(b, light) {
+    const memo = JSON.stringify([b.id, b.x, b.y, b.icon, light]);
+    if (shaded.has(memo)) return shaded.get(memo);
     const tex = await face(b.icon);
     const rand = rng(b.id);
     const gloss = light.gloss * (0.9 + rand() * 0.2);
@@ -101,7 +104,10 @@ async function shade(b, light) {
     const c = document.createElement('canvas');
     c.width = c.height = S;
     c.getContext('2d').putImageData(out, 0, 0);
-    return c.toDataURL();
+    if (shaded.size > 200) shaded.clear();
+    const url = c.toDataURL();
+    shaded.set(memo, url);
+    return url;
 }
 
 async function drawBerry(b, light, parent) {
@@ -121,7 +127,7 @@ async function drawBerry(b, light, parent) {
     el('image', { href: url, x: b.x - r, y: b.y - r, width: r * 2, height: r * 2 }, g);
 }
 
-function drawLabel(b, n, parent) {
+function drawLabel(b, n, parent, editing) {
     const g = el('g', { class: 'tag', 'data-id': b.id, style: `--d:${n * .14}s` }, parent);
     const ring = b.r + 8, left = b.lx < b.x, w = 235;
     el('circle', { cx: b.x, cy: b.y, r: ring, class: 'ring' }, g);
@@ -133,17 +139,18 @@ function drawLabel(b, n, parent) {
         class: 'leader', pathLength: 1
     }, g);
     el('circle', { cx: b.lx, cy: b.ly, r: 3.5, class: 'node' }, g);
-    const text = (cls, y, str) => {
-        el('text', { x: end, y, class: cls, 'text-anchor': left ? 'start' : 'end' }, g).textContent = str;
+    el('rect', { x: Math.min(b.lx, end), y: b.ly - 55, width: w, height: 90, class: 'hit' }, g);
+    const text = (cls, y, str, hint) => {
+        const blank = !str && editing && hint;
+        el('text', { x: end, y, class: blank ? `${cls} blank` : cls, 'text-anchor': left ? 'start' : 'end' }, g).textContent = blank || str;
     };
     text('fig', b.ly - 40, `fig. ${n + 1}`);
-    text('name', b.ly - 12, b.name);
-    text('sub', b.ly + 26, b.sub);
-    el('rect', { x: Math.min(b.lx, end), y: b.ly - 55, width: w, height: 90, class: 'hit' }, g);
+    text('name', b.ly - 12, b.name, 'add label');
+    text('sub', b.ly + 26, b.sub, 'add description');
 }
 
 let generation = 0;
-export async function render(svg, data) {
+export async function render(svg, data, editing = false) {
     const mine = ++generation;
     const next = document.createDocumentFragment();
     const defs = el('defs', {}, next);
@@ -152,7 +159,7 @@ export async function render(svg, data) {
     const world = el('g', { id: 'world' }, next);
     const hud = el('g', { id: 'hud' }, next);
     for (const b of data.berries) await drawBerry(b, data.light, world);
-    data.berries.forEach((b, i) => drawLabel(b, i, hud));
+    data.berries.forEach((b, i) => drawLabel(b, i, hud, editing));
     if (mine !== generation) return; // a newer render started while we shaded
     svg.setAttribute('viewBox', `0 0 ${data.width} ${data.height}`);
     svg.replaceChildren(next);

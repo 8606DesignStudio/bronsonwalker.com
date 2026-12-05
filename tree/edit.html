@@ -6,40 +6,43 @@
     <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital@1&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="tree.css">
     <style>
-        body { display: flex; }
-        #stage { flex: 1; min-width: 0; }
-        #tree { cursor: crosshair; touch-action: none; }
+        /* The page itself is identical to the visitor view; tools float on top. */
+        #tree { touch-action: none; }
         #tree .berry, #tree .tag { cursor: move; }
+        #tree .name, #tree .sub { cursor: text; }
+        #tree .blank { opacity: .3; }
+        /* redrawing while editing mustn't replay the wake-up; only the glasses do */
+        #tree.on:not(.waking) .tag * { animation: none; }
         #sun { fill: #fff3c4; stroke: #F5B800; stroke-width: 6; cursor: move; filter: drop-shadow(0 0 18px #ffb347); }
-        aside { width: 300px; height: 100vh; overflow: auto; padding: 14px; background: #111; font-size: .85rem; }
-        h2 { font-size: .95rem; margin: 14px 0 6px; letter-spacing: .1em; text-transform: uppercase; }
+        #tree:not(.tooling) #sun { display: none; }
+        #typing { position: fixed; z-index: 10; background: #000; color: #ffe9a8; border: 1.5px solid #F5B800; border-radius: 4px; font-family: Nunito, sans-serif; padding: 2px 6px; }
+        aside { position: fixed; top: 12px; right: 12px; bottom: 48px; width: 270px; overflow: auto; z-index: 6; padding: 12px; background: rgba(10,8,4,.92); border: 1px solid #F5B800; border-radius: 8px; font-size: .85rem; }
+        aside[hidden] { display: none; }
+        h2 { font-size: .9rem; margin: 10px 0 6px; letter-spacing: .1em; text-transform: uppercase; }
         label { display: block; margin: 6px 0 2px; color: #ffd873; }
         input { width: 100%; background: #000; color: #fff; border: 1px solid #665; padding: 4px; font: inherit; }
         input[type=range] { padding: 0; accent-color: #F5B800; }
-        aside button { font: 700 .85rem Nunito, sans-serif; color: #F5B800; background: #000; border: 1.5px solid #F5B800; border-radius: 6px; padding: 4px 10px; margin: 8px 6px 0 0; cursor: pointer; }
-        #status { margin-top: 8px; color: #fff; }
+        aside button { font: 700 .85rem Nunito, sans-serif; color: #F5B800; background: #000; border: 1.5px solid #F5B800; border-radius: 6px; padding: 4px 10px; margin-top: 8px; cursor: pointer; }
+        aside a { color: #F5B800; }
+        #status { position: fixed; left: 12px; bottom: 44px; z-index: 6; color: #fff; font-size: .85rem; text-shadow: 0 0 4px #000; }
     </style>
 </head>
 <body>
-    <div id="stage"><svg id="tree" class="on" preserveAspectRatio="xMidYMid meet"></svg></div>
-    <aside>
-        <h2>Light</h2>
-        <p>Drag the glowing dot to where the light comes from in the photo.</p>
-        <div id="light"></div>
+    <svg id="tree" class="on" preserveAspectRatio="xMidYMid meet"></svg>
+    <div id="status"></div>
+    <button class="btn" id="save" style="left:3%">Save</button>
+    <button class="btn" id="tools" style="left:calc(3% + 70px)">Tools</button>
+    <button class="btn" id="glasses" style="right:3%">Glasses off</button>
+    <aside hidden>
+        <a href="index.html" target="tree-front">Open visitor view</a>
         <h2>Selected berry</h2>
-        <p>Click a berry. Drag it or its label to move them.</p>
         <div id="berry"></div>
-        <h2>New berry</h2>
-        <label>Icon name from simpleicons.org (e.g. tiktok)</label>
-        <input id="slug">
-        <button id="add">Add berry</button><button id="swap">Change selected icon</button>
-        <label>Or use your own square image</label>
-        <input type="file" id="file" accept="image/*">
+        <h2>Light</h2>
+        <p>Drag the glowing dot to where the light comes from.</p>
+        <div id="light"></div>
         <h2>Photo</h2>
         <label>Image path (relative to /tree)</label>
         <input id="photo">
-        <button id="save">Save</button>
-        <div id="status"></div>
     </aside>
     <script type="module">
         import { render, el } from './tree.js';
@@ -53,9 +56,9 @@
             queued = true;
             requestAnimationFrame(async () => {
                 queued = false;
-                await render(svg, data);
+                await render(svg, data, true);
                 el('circle', { id: 'sun', cx: data.light.x, cy: data.light.y, r: 20 }, svg);
-                svg.querySelectorAll('.tag').forEach(t => t.classList.toggle('hot', t.dataset.id === selected?.id));
+                svg.querySelectorAll('.tag').forEach(t => t.classList.toggle('hot', svg.classList.contains('tooling') && t.dataset.id === selected?.id));
             });
         }
         function changed() { dirty = true; $('status').textContent = 'Unsaved changes'; draw(); }
@@ -99,7 +102,32 @@
             const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
             return { x: Math.round(p.x), y: Math.round(p.y) };
         }
+        // click into label text and type right where it sits
+        function type(berry, key) {
+            const text = svg.querySelector(`.tag[data-id="${berry.id}"] .${key}`);
+            if (!text) return;
+            const box = text.getBoundingClientRect(), before = berry[key];
+            const input = document.createElement('input');
+            input.id = 'typing';
+            input.value = before;
+            const width = Math.max(240, box.width + 60);
+            Object.assign(input.style, {
+                width: width + 'px', fontSize: Math.max(14, box.height * .7) + 'px', top: box.top - 3 + 'px',
+                left: (text.getAttribute('text-anchor') === 'end' ? box.right - width : box.left) + 'px'
+            });
+            document.body.append(input);
+            input.focus(); input.select();
+            input.oninput = () => { berry[key] = input.value; changed(); panel(); };
+            input.onkeydown = e => {
+                if (e.key === 'Escape') { berry[key] = before; changed(); panel(); }
+                if (e.key === 'Escape' || e.key === 'Enter') input.blur();
+            };
+            input.onblur = () => input.remove();
+        }
+
         svg.addEventListener('pointerdown', e => {
+            e.preventDefault();
+            document.getElementById('typing')?.blur();
             const at = point(e);
             if (e.target.id === 'sun') drag = { obj: data.light, kx: 'x', ky: 'y' };
             else {
@@ -109,39 +137,38 @@
                 const label = g.classList.contains('tag') && !e.target.classList.contains('ring');
                 drag = label ? { obj: selected, kx: 'lx', ky: 'ly' } : { obj: selected, kx: 'x', ky: 'y' };
                 panel(); draw();
+                drag.text = ['name', 'sub'].find(k => e.target.classList.contains(k));
             }
+            drag.from = { x: e.clientX, y: e.clientY };
             drag.dx = drag.obj[drag.kx] - at.x;
             drag.dy = drag.obj[drag.ky] - at.y;
         });
         window.addEventListener('pointermove', e => {
             if (!drag) return;
+            // a small wobble is still a click
+            if (!drag.moved && Math.hypot(e.clientX - drag.from.x, e.clientY - drag.from.y) < 5) return;
+            drag.moved = true;
             const at = point(e);
             drag.obj[drag.kx] = at.x + drag.dx;
             drag.obj[drag.ky] = at.y + drag.dy;
             changed();
         });
-        window.addEventListener('pointerup', () => drag = null);
+        window.addEventListener('pointerup', () => {
+            if (drag?.text && !drag.moved) type(drag.obj, drag.text);
+            drag = null;
+        });
 
-        async function fromSlug() {
-            const slug = $('slug').value.trim().toLowerCase();
-            const res = slug && await fetch(`https://cdn.simpleicons.org/${encodeURIComponent(slug)}`);
-            if (!res || !res.ok) { $('status').textContent = 'No icon by that name'; return null; }
-            const doc = new DOMParser().parseFromString(await res.text(), 'image/svg+xml');
-            return {
-                name: doc.querySelector('title').textContent,
-                icon: { bg: doc.documentElement.getAttribute('fill'), fg: '#ffffff', scale: .6, path: doc.querySelector('path').getAttribute('d') }
-            };
-        }
-        function addBerry(name, icon) {
-            selected = { id: 'b' + Date.now().toString(36), name, sub: '', url: '', x: data.width / 2, y: data.height / 2, r: 32, lx: data.width / 2 + 220, ly: data.height / 2 - 60, icon };
-            data.berries.push(selected); panel(); changed();
-        }
-        $('add').onclick = async () => { const f = await fromSlug(); if (f) addBerry(f.name, f.icon); };
-        $('swap').onclick = async () => { const f = await fromSlug(); if (f && selected) { selected.icon = f.icon; changed(); } };
-        $('file').onchange = e => {
-            const reader = new FileReader();
-            reader.onload = () => addBerry('New link', { image: reader.result });
-            if (e.target.files[0]) reader.readAsDataURL(e.target.files[0]);
+        const aside = document.querySelector('aside');
+        $('tools').onclick = () => {
+            aside.hidden = !aside.hidden;
+            svg.classList.toggle('tooling', !aside.hidden);
+            draw();
+        };
+        $('glasses').onclick = () => {
+            const on = svg.classList.toggle('on');
+            $('glasses').textContent = on ? 'Glasses off' : 'Glasses on';
+            svg.classList.toggle('waking', on);
+            setTimeout(() => svg.classList.remove('waking'), 1800);
         };
 
         $('photo').value = data.image;
@@ -154,7 +181,7 @@
 
         $('save').onclick = async () => {
             const res = await fetch('save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data, null, 1) }).catch(() => null);
-            if (res && res.ok) { dirty = false; $('status').textContent = 'Saved. Ask Claude to publish it.'; }
+            if (res && res.ok) { dirty = false; $('status').textContent = 'Saved'; }
             else $('status').textContent = 'Save failed: open this page with tree_editor.py';
         };
         window.addEventListener('beforeunload', e => { if (dirty) e.preventDefault(); });
