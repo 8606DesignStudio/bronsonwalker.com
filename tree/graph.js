@@ -82,7 +82,7 @@ export function graph(name, title, labels) {
     });
 
     if (beds.length) {
-        text(30, bedTop + 6, 'HELD NOTES UNDERNEATH', 14, SOFT, 'start', 700);
+        text(30, bedTop + 6, own.length ? 'HELD NOTES UNDERNEATH' : 'WHAT YOU HEAR', 14, SOFT, 'start', 700);
         const strongest = Math.max(...beds.map(e => e.gain));
         beds.forEach((e, i) => {
             const base = bedTop + 24 + BED_ROW * (i + 1) - 8;

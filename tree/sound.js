@@ -140,30 +140,17 @@ function bed(ctx, noise, out, t, b, type, freq, q, gain, drift = .02) {
     return f;
 }
 
-// D's label notes, and a felt blanket to put over them
-const GLASS = [622, 831, 740, 1047, 932, 554];
-
-function muffle(ctx, out, cutoff, stages = 1) {
-    let next = out;
-    for (let i = 0; i < stages; i++) {
-        const f = ctx.createBiquadFilter();
-        f.type = 'lowpass'; f.frequency.value = cutoff; f.Q.value = .4;
-        f.connect(next);
-        next = f;
-    }
-    return next;
+// a felt blanket: takes the edge off whatever passes through
+function muffle(ctx, out, cutoff) {
+    const f = ctx.createBiquadFilter();
+    f.type = 'lowpass'; f.frequency.value = cutoff; f.Q.value = .4;
+    f.connect(out);
+    return f;
 }
 
-// each label's ring and its lower answer, pitched to within about 1% so they
-// sit in tune over the held notes
-function chime(ctx, noise, out, t, b, loud, slow) {
-    b.strikes.forEach((k, n) => {
-        label = n;
-        const f = GLASS[n % GLASS.length];
-        hiss(ctx, noise, out, t + k.at + .03, 'bandpass', f, 90, .7 * loud * k.force, .11 * slow, .75 * slow, .008);
-        hiss(ctx, noise, out, t + k.at + vary(.32, .15), 'bandpass', f / 2, 60, .55 * loud * k.force, .08 * slow, .55 * slow, .008);
-    });
-    label = null;
+// held glass pipes: narrow resonances that all share the one brightness curve
+function pipes(ctx, noise, out, t, b, list) {
+    list.forEach(([f, q, g]) => bed(ctx, noise, out, t, b, 'bandpass', f, q, g, .006));
 }
 
 const VOICES = {
@@ -181,32 +168,25 @@ const VOICES = {
             hiss(ctx, noise, out, t + k.at + vary(.34, .15), 'bandpass', vary(notes[n % notes.length] / 2, .01), 60, .55 * k.force, .08, .55);
         });
     },
-    // B: soft glass. A's held notes, D's label notes with the edge taken off.
-    softGlass(ctx, noise, out, t, b) {
-        VOICES.deep(ctx, noise, out, t, b);
-        chime(ctx, noise, muffle(ctx, out, 850), t, b, 1.25, 1.7);
+    // B: glass sonar. A's own chord an octave up, in narrow glass pipes.
+    glassSonar(ctx, noise, out, t, b) {
+        pipes(ctx, noise, muffle(ctx, out, 1800), t, b, [[280, 80, 1.4], [420, 95, 1.2], [630, 110, .85], [846, 120, .5]]);
     },
-    // C: muffled glass. The same notes heard through a bulkhead, slower still.
-    muffledGlass(ctx, noise, out, t, b) {
-        VOICES.deep(ctx, noise, out, t, b);
-        chime(ctx, noise, muffle(ctx, out, 520, 2), t, b, 1.7, 2.3);
+    // C: shimmer pipes. A quieter sonar floor, with glass pipes in slightly
+    // mistuned pairs that slowly beat against each other.
+    shimmer(ctx, noise, out, t, b) {
+        pipes(ctx, noise, out, t, b, [[140, 40, .9], [210, 55, .75]]);
+        pipes(ctx, noise, muffle(ctx, out, 1800), t, b, [[420, 100, .65], [423.5, 100, .65], [630, 115, .48], [635, 115, .48], [846, 125, .28], [852, 125, .28]]);
     },
-    // E: breathing glass. Nothing is struck: each label's note swells and
-    // flutters with its own light, the way the sonar does.
-    swellGlass(ctx, noise, out, t, b) {
-        VOICES.deep(ctx, noise, out, t, b);
-        const soft = muffle(ctx, out, 1100);
-        b.strikes.forEach((k, n) => {
-            const own = brightness(1), f = GLASS[n % GLASS.length];
-            label = n;
-            bed(ctx, noise, soft, t + k.at, own, 'bandpass', f, 80, .72 * k.force, .008);
-            bed(ctx, noise, soft, t + k.at, own, 'bandpass', f / 2, 60, .46 * k.force, .008);
-        });
-        label = null;
+    // E: struck-glass colour without the strike. A struck tube's overtones sit at
+    // odd ratios (about 2.76 times the note), which is what says "glass".
+    tubes(ctx, noise, out, t, b) {
+        const glass = muffle(ctx, out, 2000);
+        pipes(ctx, noise, glass, t, b, [[210, 60, 1.2], [315, 75, 1], [580, 110, .6], [869, 130, .42], [1134, 140, .18]]);
     }
 };
 
-const TRIM = { glass: 2.4 }; // evens out loudness between candidates
+const TRIM = { glass: 2.4, glassSonar: 1, shimmer: 1.2, tubes: 1.18 }; // evens out loudness between candidates
 
 let voice = 'tube';
 export function use(name) { voice = name; }
