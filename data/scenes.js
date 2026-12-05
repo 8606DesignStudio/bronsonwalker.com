@@ -13,6 +13,11 @@ export const scenes = [
     image: 'assets/cockpitDoor.png',
     imageAlt: 'Cockpit Door',
     overlay: 'arch-dial',
+    // things stuck onto the photo; delete the entry to take one down.
+    // left and width are % of the frame's width, top is % of its height
+    props: [
+      { image: 'assets/sign-construction.png', alt: 'Under construction', left: 41.73, top: 63.19, width: 19.53 }
+    ],
     buttons: [
       { type: 'nav',    label: 'Turn Around', className: 'turn-around-btn', target: 'cockpit' },
       { type: 'action', label: 'Linktree',    className: 'bonsai-btn',      action: 'go-linktree', target: 'linktree' }

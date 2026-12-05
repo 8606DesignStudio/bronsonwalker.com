@@ -123,6 +123,15 @@ function buildScene(sceneId) {
         document.body.appendChild(container);
     }
 
+    (scene.props || []).forEach(p => {
+        const img = document.createElement('img');
+        img.src = p.image;
+        img.alt = p.alt;
+        img.className = 'scene-prop';
+        Object.assign(img.style, { left: p.left + '%', top: p.top + '%', width: p.width + '%' });
+        container.appendChild(img);
+    });
+
     if (scene.overlay && overlayHandlers[scene.overlay]) {
         overlayHandlers[scene.overlay].mount(container, scene);
     }

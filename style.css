@@ -290,3 +290,11 @@ body {
   font-size: clamp(0.8rem, 1.6vw, 1.1rem);
   cursor: pointer;
 }
+
+/* signs and other things stuck onto a scene photo (data/scenes.js props) */
+.scene-prop {
+  position: absolute;
+  height: auto;
+  z-index: 11; /* above the door's color wash, so paper stays its own color */
+  pointer-events: none;
+}
