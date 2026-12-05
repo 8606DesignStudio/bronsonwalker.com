@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Tree Editor</title>
+    <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital@1&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="tree.css">
+    <style>
+        body { display: flex; }
+        #stage { flex: 1; min-width: 0; }
+        #tree { cursor: crosshair; touch-action: none; }
+        #tree .berry, #tree .tag { cursor: move; }
+        #sun { fill: #fff3c4; stroke: #F5B800; stroke-width: 6; cursor: move; filter: drop-shadow(0 0 18px #ffb347); }
+        aside { width: 300px; height: 100vh; overflow: auto; padding: 14px; background: #111; font-size: .85rem; }
+        h2 { font-size: .95rem; margin: 14px 0 6px; letter-spacing: .1em; text-transform: uppercase; }
+        label { display: block; margin: 6px 0 2px; color: #ffd873; }
+        input { width: 100%; background: #000; color: #fff; border: 1px solid #665; padding: 4px; font: inherit; }
+        input[type=range] { padding: 0; accent-color: #F5B800; }
+        aside button { font: 700 .85rem Nunito, sans-serif; color: #F5B800; background: #000; border: 1.5px solid #F5B800; border-radius: 6px; padding: 4px 10px; margin: 8px 6px 0 0; cursor: pointer; }
+        #status { margin-top: 8px; color: #fff; }
+    </style>
+</head>
+<body>
+    <div id="stage"><svg id="tree" class="on" preserveAspectRatio="xMidYMid meet"></svg></div>
+    <aside>
+        <h2>Light</h2>
+        <p>Drag the glowing dot to where the light comes from in the photo.</p>
+        <div id="light"></div>
+        <h2>Selected berry</h2>
+        <p>Click a berry. Drag it or its label to move them.</p>
+        <div id="berry"></div>
+        <h2>New berry</h2>
+        <label>Icon name from simpleicons.org (e.g. tiktok)</label>
+        <input id="slug">
+        <button id="add">Add berry</button><button id="swap">Change selected icon</button>
+        <label>Or use your own square image</label>
+        <input type="file" id="file" accept="image/*">
+        <h2>Photo</h2>
+        <label>Image path (relative to /tree)</label>
+        <input id="photo">
+        <button id="save">Save</button>
+        <div id="status"></div>
+    </aside>
+    <script type="module">
+        import { render, el } from './tree.js';
+        const $ = id => document.getElementById(id);
+        const svg = $('tree');
+        const data = await (await fetch('tree.json', { cache: 'no-store' })).json();
+        let selected = data.berries[0], drag = null, queued = false, dirty = false;
+
+        async function draw() {
+            if (queued) return;
+            queued = true;
+            requestAnimationFrame(async () => {
+                queued = false;
+                await render(svg, data);
+                el('circle', { id: 'sun', cx: data.light.x, cy: data.light.y, r: 20 }, svg);
+                svg.querySelectorAll('.tag').forEach(t => t.classList.toggle('hot', t.dataset.id === selected?.id));
+            });
+        }
+        function changed() { dirty = true; $('status').textContent = 'Unsaved changes'; draw(); }
+
+        function field(parent, obj, key, title, attrs = {}) {
+            const l = document.createElement('label'), i = document.createElement('input');
+            l.textContent = title;
+            Object.assign(i, attrs);
+            i.value = obj[key];
+            i.addEventListener('input', () => { obj[key] = i.type === 'range' ? +i.value : i.value; changed(); });
+            parent.append(l, i);
+        }
+        const range = (min, max, step) => ({ type: 'range', min, max, step });
+
+        const lp = $('light');
+        field(lp, data.light, 'z', 'Distance toward viewer', range(0, 1500, 10));
+        field(lp, data.light, 'intensity', 'Brightness', range(0, 2.5, .05));
+        field(lp, data.light, 'ambient', 'Shadow fill', range(0, 1, .02));
+        field(lp, data.light, 'gloss', 'Shine', range(0, 1, .02));
+        field(lp, data.light, 'color', 'Light color', { type: 'color' });
+        field(lp, data.light, 'ambientColor', 'Shadow color', { type: 'color' });
+
+        function panel() {
+            const p = $('berry');
+            p.replaceChildren();
+            if (!selected) return;
+            field(p, selected, 'name', 'Label');
+            field(p, selected, 'sub', 'Description');
+            field(p, selected, 'url', 'Link');
+            field(p, selected, 'r', 'Size', range(16, 70, 1));
+            const del = document.createElement('button');
+            del.textContent = 'Delete berry';
+            del.onclick = () => {
+                data.berries = data.berries.filter(b => b !== selected);
+                selected = data.berries[0]; panel(); changed();
+            };
+            p.append(del);
+        }
+
+        function point(e) {
+            const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+            return { x: Math.round(p.x), y: Math.round(p.y) };
+        }
+        svg.addEventListener('pointerdown', e => {
+            const at = point(e);
+            if (e.target.id === 'sun') drag = { obj: data.light, kx: 'x', ky: 'y' };
+            else {
+                const g = e.target.closest('[data-id]');
+                if (!g) return;
+                selected = data.berries.find(b => b.id === g.dataset.id);
+                const label = g.classList.contains('tag') && !e.target.classList.contains('ring');
+                drag = label ? { obj: selected, kx: 'lx', ky: 'ly' } : { obj: selected, kx: 'x', ky: 'y' };
+                panel(); draw();
+            }
+            drag.dx = drag.obj[drag.kx] - at.x;
+            drag.dy = drag.obj[drag.ky] - at.y;
+        });
+        window.addEventListener('pointermove', e => {
+            if (!drag) return;
+            const at = point(e);
+            drag.obj[drag.kx] = at.x + drag.dx;
+            drag.obj[drag.ky] = at.y + drag.dy;
+            changed();
+        });
+        window.addEventListener('pointerup', () => drag = null);
+
+        async function fromSlug() {
+            const slug = $('slug').value.trim().toLowerCase();
+            const res = slug && await fetch(`https://cdn.simpleicons.org/${encodeURIComponent(slug)}`);
+            if (!res || !res.ok) { $('status').textContent = 'No icon by that name'; return null; }
+            const doc = new DOMParser().parseFromString(await res.text(), 'image/svg+xml');
+            return {
+                name: doc.querySelector('title').textContent,
+                icon: { bg: doc.documentElement.getAttribute('fill'), fg: '#ffffff', scale: .6, path: doc.querySelector('path').getAttribute('d') }
+            };
+        }
+        function addBerry(name, icon) {
+            selected = { id: 'b' + Date.now().toString(36), name, sub: '', url: '', x: data.width / 2, y: data.height / 2, r: 32, lx: data.width / 2 + 220, ly: data.height / 2 - 60, icon };
+            data.berries.push(selected); panel(); changed();
+        }
+        $('add').onclick = async () => { const f = await fromSlug(); if (f) addBerry(f.name, f.icon); };
+        $('swap').onclick = async () => { const f = await fromSlug(); if (f && selected) { selected.icon = f.icon; changed(); } };
+        $('file').onchange = e => {
+            const reader = new FileReader();
+            reader.onload = () => addBerry('New link', { image: reader.result });
+            if (e.target.files[0]) reader.readAsDataURL(e.target.files[0]);
+        };
+
+        $('photo').value = data.image;
+        $('photo').onchange = () => {
+            const i = new Image();
+            i.onload = () => { data.image = $('photo').value; data.width = i.naturalWidth; data.height = i.naturalHeight; changed(); };
+            i.onerror = () => $('status').textContent = 'Could not load that image';
+            i.src = $('photo').value;
+        };
+
+        $('save').onclick = async () => {
+            const res = await fetch('save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data, null, 1) }).catch(() => null);
+            if (res && res.ok) { dirty = false; $('status').textContent = 'Saved. Ask Claude to publish it.'; }
+            else $('status').textContent = 'Save failed: open this page with tree_editor.py';
+        };
+        window.addEventListener('beforeunload', e => { if (dirty) e.preventDefault(); });
+
+        panel(); draw();
+    </script>
+</body>
+</html>

@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <title>Bronson's Tree</title>
+    <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital@1&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="tree.css">
+</head>
+<body>
+    <svg id="tree" preserveAspectRatio="xMidYMid meet"></svg>
+    <a class="btn" href="/" style="left:3%">Back</a>
+    <button class="btn" id="glasses" style="right:3%">Glasses off</button>
+    <script type="module">
+        import { render } from './tree.js';
+        const svg = document.getElementById('tree');
+        const button = document.getElementById('glasses');
+        const data = await (await fetch('tree.json', { cache: 'no-store' })).json();
+        await render(svg, data);
+
+        function wear(on) {
+            svg.classList.toggle('on', on);
+            button.textContent = on ? 'Glasses off' : 'Glasses on';
+        }
+        setTimeout(() => wear(true), 1200); // a beat of plain tree first
+        button.addEventListener('click', () => wear(!svg.classList.contains('on')));
+
+        const find = e => {
+            const g = e.target.closest('[data-id]');
+            return g && data.berries.find(b => b.id === g.dataset.id);
+        };
+        svg.addEventListener('click', e => {
+            const b = find(e);
+            if (b && b.url) window.open(b.url, '_blank', 'noopener');
+        });
+        svg.addEventListener('pointerover', e => {
+            const b = find(e);
+            svg.querySelectorAll('.tag').forEach(t => t.classList.toggle('hot', !!b && t.dataset.id === b.id));
+        });
+    </script>
+</body>
+</html>
