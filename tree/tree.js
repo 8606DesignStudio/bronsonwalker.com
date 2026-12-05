@@ -185,7 +185,7 @@ export async function mountTree(svg, button) {
     let timer;
     new IntersectionObserver(([seen]) => {
         clearTimeout(timer);
-        if (seen.isIntersecting) timer = setTimeout(() => wear(true), 500);
+        if (seen.isIntersecting) timer = setTimeout(() => wear(true), 800);
         else wear(false);
     }).observe(svg);
 
