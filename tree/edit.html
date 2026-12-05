@@ -43,6 +43,14 @@
             const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
             return { x: Math.round(p.x), y: Math.round(p.y) };
         }
+        // An arm that is almost parallel with its underline reads as a mistake,
+        // so within a few degrees it locks flat. ky is whichever end is moving.
+        const SNAP_DEGREES = 4;
+        function snap(b, ky) {
+            const degrees = Math.atan2(Math.abs(b.ly - b.y), Math.abs(b.lx - b.x)) * 180 / Math.PI;
+            if (degrees <= SNAP_DEGREES) b[ky] = ky === 'ly' ? b.y : b.ly;
+        }
+
         // click into label text and type right where it sits
         function type(berry, key) {
             const text = svg.querySelector(`.tag[data-id="${berry.id}"] .${key}`);
@@ -88,6 +96,7 @@
             const at = point(e);
             drag.obj[drag.kx] = at.x + drag.dx;
             drag.obj[drag.ky] = at.y + drag.dy;
+            snap(drag.obj, drag.ky);
             changed();
         });
         window.addEventListener('pointerup', () => {
