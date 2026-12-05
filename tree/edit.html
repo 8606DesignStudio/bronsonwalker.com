@@ -6,24 +6,14 @@
     <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital@1&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="tree.css">
     <style>
-        /* The page itself is identical to the visitor view; tools float on top. */
+        /* The page itself is identical to the visitor view; editing happens right on it. */
         #tree { touch-action: none; }
         #tree .berry, #tree .tag { cursor: move; }
         #tree .name, #tree .sub { cursor: text; }
         #tree .blank { opacity: .3; }
         /* redrawing while editing mustn't replay the wake-up; only the glasses do */
         #tree.on:not(.waking) .tag * { animation: none; }
-        #sun { fill: #fff3c4; stroke: #F5B800; stroke-width: 6; cursor: move; filter: drop-shadow(0 0 18px #ffb347); }
-        #tree:not(.tooling) #sun { display: none; }
         #typing { position: fixed; z-index: 10; background: #000; color: #ffe9a8; border: 1.5px solid #F5B800; border-radius: 4px; font-family: Nunito, sans-serif; padding: 2px 6px; }
-        aside { position: fixed; top: 12px; right: 12px; bottom: 48px; width: 270px; overflow: auto; z-index: 6; padding: 12px; background: rgba(10,8,4,.92); border: 1px solid #F5B800; border-radius: 8px; font-size: .85rem; }
-        aside[hidden] { display: none; }
-        h2 { font-size: .9rem; margin: 10px 0 6px; letter-spacing: .1em; text-transform: uppercase; }
-        label { display: block; margin: 6px 0 2px; color: #ffd873; }
-        input { width: 100%; background: #000; color: #fff; border: 1px solid #665; padding: 4px; font: inherit; }
-        input[type=range] { padding: 0; accent-color: #F5B800; }
-        aside button { font: 700 .85rem Nunito, sans-serif; color: #F5B800; background: #000; border: 1.5px solid #F5B800; border-radius: 6px; padding: 4px 10px; margin-top: 8px; cursor: pointer; }
-        aside a { color: #F5B800; }
         #status { position: fixed; left: 12px; bottom: 44px; z-index: 6; color: #fff; font-size: .85rem; text-shadow: 0 0 4px #000; }
     </style>
 </head>
@@ -31,25 +21,13 @@
     <svg id="tree" class="on" preserveAspectRatio="xMidYMid meet"></svg>
     <div id="status"></div>
     <button class="btn" id="save" style="left:3%">Save</button>
-    <button class="btn" id="tools" style="left:calc(3% + 70px)">Tools</button>
     <button class="btn" id="glasses" style="right:3%">Glasses off</button>
-    <aside hidden>
-        <a href="index.html" target="tree-front">Open visitor view</a>
-        <h2>Selected berry</h2>
-        <div id="berry"></div>
-        <h2>Light</h2>
-        <p>Drag the glowing dot to where the light comes from.</p>
-        <div id="light"></div>
-        <h2>Photo</h2>
-        <label>Image path (relative to /tree)</label>
-        <input id="photo">
-    </aside>
     <script type="module">
-        import { render, el } from './tree.js';
+        import { render } from './tree.js';
         const $ = id => document.getElementById(id);
         const svg = $('tree');
         const data = await (await fetch('tree.json', { cache: 'no-store' })).json();
-        let selected = data.berries[0], drag = null, queued = false, dirty = false;
+        let drag = null, queued = false, dirty = false;
 
         async function draw() {
             if (queued) return;
@@ -57,46 +35,9 @@
             requestAnimationFrame(async () => {
                 queued = false;
                 await render(svg, data, true);
-                el('circle', { id: 'sun', cx: data.light.x, cy: data.light.y, r: 20 }, svg);
-                svg.querySelectorAll('.tag').forEach(t => t.classList.toggle('hot', svg.classList.contains('tooling') && t.dataset.id === selected?.id));
             });
         }
         function changed() { dirty = true; $('status').textContent = 'Unsaved changes'; draw(); }
-
-        function field(parent, obj, key, title, attrs = {}) {
-            const l = document.createElement('label'), i = document.createElement('input');
-            l.textContent = title;
-            Object.assign(i, attrs);
-            i.value = obj[key];
-            i.addEventListener('input', () => { obj[key] = i.type === 'range' ? +i.value : i.value; changed(); });
-            parent.append(l, i);
-        }
-        const range = (min, max, step) => ({ type: 'range', min, max, step });
-
-        const lp = $('light');
-        field(lp, data.light, 'z', 'Distance toward viewer', range(0, 1500, 10));
-        field(lp, data.light, 'intensity', 'Brightness', range(0, 2.5, .05));
-        field(lp, data.light, 'ambient', 'Shadow fill', range(0, 1, .02));
-        field(lp, data.light, 'gloss', 'Shine', range(0, 1, .02));
-        field(lp, data.light, 'color', 'Light color', { type: 'color' });
-        field(lp, data.light, 'ambientColor', 'Shadow color', { type: 'color' });
-
-        function panel() {
-            const p = $('berry');
-            p.replaceChildren();
-            if (!selected) return;
-            field(p, selected, 'name', 'Label');
-            field(p, selected, 'sub', 'Description');
-            field(p, selected, 'url', 'Link');
-            field(p, selected, 'r', 'Size', range(16, 70, 1));
-            const del = document.createElement('button');
-            del.textContent = 'Delete berry';
-            del.onclick = () => {
-                data.berries = data.berries.filter(b => b !== selected);
-                selected = data.berries[0]; panel(); changed();
-            };
-            p.append(del);
-        }
 
         function point(e) {
             const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
@@ -117,9 +58,9 @@
             });
             document.body.append(input);
             input.focus(); input.select();
-            input.oninput = () => { berry[key] = input.value; changed(); panel(); };
+            input.oninput = () => { berry[key] = input.value; changed(); };
             input.onkeydown = e => {
-                if (e.key === 'Escape') { berry[key] = before; changed(); panel(); }
+                if (e.key === 'Escape') { berry[key] = before; changed(); }
                 if (e.key === 'Escape' || e.key === 'Enter') input.blur();
             };
             input.onblur = () => input.remove();
@@ -129,16 +70,12 @@
             e.preventDefault();
             document.getElementById('typing')?.blur();
             const at = point(e);
-            if (e.target.id === 'sun') drag = { obj: data.light, kx: 'x', ky: 'y' };
-            else {
-                const g = e.target.closest('[data-id]');
-                if (!g) return;
-                selected = data.berries.find(b => b.id === g.dataset.id);
-                const label = g.classList.contains('tag') && !e.target.classList.contains('ring');
-                drag = label ? { obj: selected, kx: 'lx', ky: 'ly' } : { obj: selected, kx: 'x', ky: 'y' };
-                panel(); draw();
-                drag.text = ['name', 'sub'].find(k => e.target.classList.contains(k));
-            }
+            const g = e.target.closest('[data-id]');
+            if (!g) return;
+            const berry = data.berries.find(b => b.id === g.dataset.id);
+            const label = g.classList.contains('tag') && !e.target.classList.contains('ring');
+            drag = label ? { obj: berry, kx: 'lx', ky: 'ly' } : { obj: berry, kx: 'x', ky: 'y' };
+            drag.text = ['name', 'sub'].find(k => e.target.classList.contains(k));
             drag.from = { x: e.clientX, y: e.clientY };
             drag.dx = drag.obj[drag.kx] - at.x;
             drag.dy = drag.obj[drag.ky] - at.y;
@@ -158,25 +95,11 @@
             drag = null;
         });
 
-        const aside = document.querySelector('aside');
-        $('tools').onclick = () => {
-            aside.hidden = !aside.hidden;
-            svg.classList.toggle('tooling', !aside.hidden);
-            draw();
-        };
         $('glasses').onclick = () => {
             const on = svg.classList.toggle('on');
             $('glasses').textContent = on ? 'Glasses off' : 'Glasses on';
             svg.classList.toggle('waking', on);
             setTimeout(() => svg.classList.remove('waking'), 1800);
-        };
-
-        $('photo').value = data.image;
-        $('photo').onchange = () => {
-            const i = new Image();
-            i.onload = () => { data.image = $('photo').value; data.width = i.naturalWidth; data.height = i.naturalHeight; changed(); };
-            i.onerror = () => $('status').textContent = 'Could not load that image';
-            i.src = $('photo').value;
         };
 
         $('save').onclick = async () => {
@@ -186,7 +109,7 @@
         };
         window.addEventListener('beforeunload', e => { if (dirty) e.preventDefault(); });
 
-        panel(); draw();
+        draw();
     </script>
 </body>
 </html>
