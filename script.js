@@ -496,7 +496,7 @@ function initFullscreenOverlay() {
 
     const enterBtn = document.createElement('button');
     enterBtn.textContent = 'ENTER';
-    enterBtn.style.cssText = 'font-family:Nunito,sans-serif;font-size:clamp(1rem,2vw,1.4rem);font-weight:700;letter-spacing:0.15em;color:#F5B800;background:#000;border:1.5px solid #F5B800;border-radius:8px;padding:10px 28px;cursor:pointer;box-shadow:0 0 8px rgba(245,184,0,0.3);transform:translateY(0);transition:box-shadow 0.08s,transform 0.08s;animation:enterPulse 2.4s ease-in-out infinite;';
+    enterBtn.style.cssText = 'font-family:Nunito,sans-serif;font-size:clamp(1rem,2vw,1.4rem);font-weight:700;letter-spacing:0.15em;color:#F5B800;background:#000;border:1.5px solid #F5B800;border-radius:8px;width:9em;padding:10px 0;cursor:pointer;box-shadow:0 0 8px rgba(245,184,0,0.3);transform:translateY(0);transition:box-shadow 0.08s,transform 0.08s;animation:enterPulse 2.4s ease-in-out infinite;';
     enterBtn.addEventListener('mousedown', () => {
         enterBtn.style.boxShadow = '0 0 4px rgba(245,184,0,0.2)';
         enterBtn.style.transform = 'translateY(4px)';
@@ -517,9 +517,14 @@ function initFullscreenOverlay() {
         }, 1400);
     }
 
-    function showOverlay() {
+    // Only ever shown again after leaving: lighter, so the place you're
+    // coming back to is visible (blurred) behind a RETURN button.
+    function showReturn() {
+        enterBtn.textContent = 'RETURN';
         enterBtn.style.display = '';
-        overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(10,5,0,0.45);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);display:flex;align-items:center;justify-content:center;';
+        enterBtn.style.transform = 'translateY(0)';
+        enterBtn.style.boxShadow = '0 0 8px rgba(245,184,0,0.3)';
+        overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(10,5,0,0.12);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);display:flex;align-items:center;justify-content:center;';
     }
 
     function doEnterFullscreen() {
@@ -541,13 +546,13 @@ function initFullscreenOverlay() {
     function onFullscreenExit() {
         if (!document.fullscreenElement && !document.webkitFullscreenElement) {
             document.body.style.cssText = '';
-            showOverlay();
+            showReturn();
         }
     }
     document.addEventListener('fullscreenchange', onFullscreenExit);
     document.addEventListener('webkitfullscreenchange', onFullscreenExit);
     window.addEventListener('pageshow', e => {
-        if (e.persisted && !document.fullscreenElement) showOverlay();
+        if (e.persisted && !document.fullscreenElement) showReturn();
     });
 
     function applyLandscapeIfNeeded(callback) {
