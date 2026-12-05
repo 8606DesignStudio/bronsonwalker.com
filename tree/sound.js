@@ -59,36 +59,144 @@ function tone(ctx, out, t, freq, peak, attack, decay) {
     o.start(t); o.stop(t + attack + decay + .05);
 }
 
-// positions: each berry's place across the photo, -1 (left) to 1 (right)
-export function schedule(ctx, out, positions, start) {
-    const noise = noiseBuffer(ctx, 2);
-    positions.forEach((x, n) => {
-        const t = start + n * STAGGER + Math.random() * .012;
-        const side = ctx.createStereoPanner();
-        side.pan.value = x * .6;
-        side.connect(out);
+// How bright the ring is, moment to moment, as hud.css steps it on: [seconds, level]
+const FLICKER = [[0, .15], [.04, .3], [.08, .5], [.12, .65], [.16, .8], [.2, .9], [.22, .75], [.24, .6], [.26, .45], [.28, .3], [.3, .2], [.34, .35], [.38, .55], [.42, .7], [.46, .85], [.5, 1]];
 
+// The first version (live): a separate stack of events for every label.
+const perLabel = {
+    tube(ctx, out, noise, t) {
         // the arm growing outward: air opening up
-        const air = hiss(ctx, noise, side, t, 'bandpass', 520, 3, .05, .22, .34);
+        const air = hiss(ctx, noise, out, t, 'bandpass', 520, 3, .05, .22, .34);
         air.frequency.exponentialRampToValueAtTime(vary(2400), t + .5);
 
         // tink ... tink: the starter striking glass
         [[.05, .55], [.19, 1]].forEach(([at, force]) => {
             const when = t + vary(at, .08);
-            hiss(ctx, noise, side, when, 'bandpass', 2300, 30, .75 * force, .002, .07);
-            hiss(ctx, noise, side, when, 'bandpass', 3850, 40, .38 * force, .002, .045);
+            hiss(ctx, noise, out, when, 'bandpass', 2300, 30, .75 * force, .002, .07);
+            hiss(ctx, noise, out, when, 'bandpass', 3850, 40, .38 * force, .002, .045);
         });
 
         // the tube catches: relay click, hull thump, ballast hum
         const c = t + vary(.36, .05);
-        hiss(ctx, noise, side, c, 'lowpass', 1300, 1, .09, .002, .03);
-        tone(ctx, side, c, 110, .04, .012, .2);
-        tone(ctx, side, c, 52.5, .03, .02, .26);
-        hiss(ctx, noise, side, c, 'bandpass', 120, 14, .32, .05, .6);
-        hiss(ctx, noise, side, c, 'bandpass', 240, 18, .2, .07, .45);
-    });
-    // everything lit: one quiet dial tone, the ship acknowledging
-    tone(ctx, out, start + (positions.length - 1) * STAGGER + .58, 420, .018, .025, .4);
+        hiss(ctx, noise, out, c, 'lowpass', 1300, 1, .09, .002, .03);
+        tone(ctx, out, c, 110, .04, .012, .2);
+        tone(ctx, out, c, 52.5, .03, .02, .26);
+        hiss(ctx, noise, out, c, 'bandpass', 120, 14, .32, .05, .6);
+        hiss(ctx, noise, out, c, 'bandpass', 240, 18, .2, .07, .45);
+    }
+};
+
+// Candidates: ONE continuous sound for the whole HUD. All the labels' flickers
+// are summed into a single brightness curve, and that curve plays the sound, so
+// they run into each other the way the light does.
+const STEP = .005;
+
+// Uneven on purpose: each label strikes a little early or late, strong or weak,
+// within about 10% (docs: toolkit/notes/sound-design.md).
+function brightness(count) {
+    const strikes = Array.from({ length: count }, (_, n) => ({
+        at: n * STAGGER + (Math.random() - .5) * .036, stretch: vary(1), force: vary(1, .15)
+    }));
+    const length = count * STAGGER + 1.5, curve = new Float32Array(Math.ceil(length / STEP));
+    let held = 0, top = 0;
+    for (let i = 0; i < curve.length; i++) {
+        let sum = 0;
+        for (const k of strikes) {
+            const t = (i * STEP - k.at) / k.stretch;
+            if (t < 0) continue;
+            const level = t < .5 ? FLICKER.reduce((v, [at, l]) => t >= at ? l : v, 0) : Math.exp(-(t - .5) / .24);
+            sum += level * level * k.force;
+        }
+        held += (sum - held) * (1 - Math.exp(-STEP / .022)); // soften every edge
+        curve[i] = held;
+        top = Math.max(top, held);
+    }
+    const fade = Math.floor(.3 / STEP);
+    curve.forEach((v, i) => curve[i] = v / top * Math.min(1, (curve.length - 1 - i) / fade));
+    return { curve, length: curve.length * STEP, strikes };
+}
+
+// a slow, never-straight path around a value
+function wander(param, t, length, centre, amount, every = .11) {
+    param.setValueAtTime(vary(centre, amount), t);
+    for (let at = every; at < length; at += vary(every, .4)) param.linearRampToValueAtTime(vary(centre, amount), t + at);
+}
+
+function bed(ctx, noise, out, t, b, type, freq, q, gain, drift = .02) {
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), glow = ctx.createGain();
+    s.buffer = noise; s.loop = true;
+    f.type = type; f.Q.value = q;
+    wander(f.frequency, t, b.length, freq, drift);
+    g.gain.value = vary(gain);
+    glow.gain.value = 0;
+    glow.gain.setValueCurveAtTime(b.curve, t, b.length);
+    s.connect(f); f.connect(glow); glow.connect(g); g.connect(out);
+    s.start(t, Math.random() * 1.5); s.stop(t + b.length + .05);
+    return f;
+}
+
+const VOICES = {
+    // A: deep sonar. Three low hollow notes that drift and breathe together.
+    deep(ctx, noise, out, t, b) {
+        [[140, 40, 1.5], [210, 55, 1.3], [315, 65, .8], [423, 70, .35]].forEach(([f, q, g]) => bed(ctx, noise, out, t, b, 'bandpass', f, q, g, .012));
+    },
+    // B: ballast. The hum of an old tube struggling awake, with soft glass in it.
+    ballast(ctx, noise, out, t, b) {
+        [[120, 18, .9], [240, 22, .7], [360, 28, .45], [480, 30, .25]].forEach(([f, q, g]) => bed(ctx, noise, out, t, b, 'bandpass', f, q, g, .018));
+        b.strikes.forEach(k => hiss(ctx, noise, out, t + k.at + vary(.2, .2), 'bandpass', vary(1150, .12), 38, .2 * k.force, .018, .32));
+    },
+    // C: hull breath. Pressurised air that opens and closes with the light.
+    breath(ctx, noise, out, t, b) {
+        const f = bed(ctx, noise, out, t, b, 'lowpass', 500, 4, .13, 0);
+        f.frequency.cancelScheduledValues(t);
+        f.frequency.setValueCurveAtTime(b.curve.map(v => vary(230 + 800 * v, .04)), t, b.length);
+        bed(ctx, noise, out, t, b, 'bandpass', 105, 7, .3, .05);
+    },
+    // D: glass chorus. Each label wakes a soft ringing that overlaps the last.
+    glass(ctx, noise, out, t, b) {
+        bed(ctx, noise, out, t, b, 'bandpass', 311, 50, .5, .01);
+        const notes = [622, 831, 740, 1047, 932, 554];
+        b.strikes.forEach((k, n) => {
+            hiss(ctx, noise, out, t + k.at + .05, 'bandpass', vary(notes[n % notes.length], .01) , 90, .7 * k.force, .11, .75);
+            hiss(ctx, noise, out, t + k.at + vary(.34, .15), 'bandpass', vary(notes[n % notes.length] / 2, .01), 60, .55 * k.force, .08, .55);
+        });
+    },
+    // E: submerged tube. Sonar underneath, a fine irregular sputter riding the light.
+    submerged(ctx, noise, out, t, b) {
+        [[210, 45, 1.1], [316, 55, .55]].forEach(([f, q, g]) => bed(ctx, noise, out, t, b, 'bandpass', f, q, g, .015));
+        for (let at = 0; at < b.length - .1; at += .012 + Math.random() * .045) {
+            const lit = b.curve[Math.floor(at / STEP)];
+            if (lit > .12) hiss(ctx, noise, out, t + at, 'bandpass', vary(950, .3), 3, .075 * lit * (.3 + Math.random()), .006, .035);
+        }
+    }
+};
+
+const TRIM = { glass: 2.4, submerged: 1.7 }; // evens out loudness between candidates
+
+let voice = 'tube';
+export function use(name) { voice = name; }
+
+// positions: each berry's place across the photo, -1 (left) to 1 (right)
+export function schedule(ctx, out, positions, start, name = voice) {
+    const noise = noiseBuffer(ctx, 2);
+    const panned = x => {
+        const side = ctx.createStereoPanner();
+        side.pan.value = x * .6;
+        side.connect(out);
+        return side;
+    };
+    if (name in perLabel) {
+        positions.forEach((x, n) => perLabel[name](ctx, panned(x), noise, start + n * STAGGER + Math.random() * .012));
+        tone(ctx, out, start + (positions.length - 1) * STAGGER + .58, 420, .018, .025, .4);
+        return;
+    }
+    // one voice that drifts across the room from label to label
+    const side = panned(positions[0] || 0);
+    positions.forEach((x, n) => side.pan.setTargetAtTime(x * .5, start + n * STAGGER, .09));
+    const trim = ctx.createGain();
+    trim.gain.value = TRIM[name] || 1;
+    trim.connect(side);
+    VOICES[name](ctx, noise, trim, start, brightness(positions.length));
 }
 
 let ctx = null, running = null;

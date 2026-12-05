@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="robots" content="noindex">
+    <title>Tree Sounds</title>
+    <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital@1&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="tree.css">
+    <link rel="stylesheet" href="hud.css">
+</head>
+<body>
+    <svg id="tree" preserveAspectRatio="xMidYMid meet"></svg>
+    <div id="picks" style="position:fixed;bottom:2%;left:0;right:0;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:0 140px;z-index:5"></div>
+    <button class="btn" id="glasses" style="right:3%">Glasses off</button>
+    <script type="module">
+        import { mountTree } from './tree.js';
+        import * as sound from './sound.js';
+        const svg = document.getElementById('tree'), glasses = document.getElementById('glasses');
+        await mountTree(svg, glasses);
+        let timer;
+        for (const [name, title] of [['deep', 'A: Deep sonar'], ['ballast', 'B: Ballast'], ['breath', 'C: Hull breath'], ['glass', 'D: Glass chorus'], ['submerged', 'E: Submerged'], ['tube', 'First try']]) {
+            const b = document.createElement('button');
+            b.className = 'btn';
+            b.style.position = 'static';
+            b.textContent = title;
+            b.onclick = () => {
+                sound.use(name);
+                if (svg.classList.contains('on')) glasses.click();
+                clearTimeout(timer);
+                timer = setTimeout(() => { if (!svg.classList.contains('on')) glasses.click(); }, 450);
+            };
+            document.getElementById('picks').append(b);
+        }
+    </script>
+</body>
+</html>
