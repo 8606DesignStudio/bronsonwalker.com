@@ -228,7 +228,7 @@ const overlayHandlers = {
             dialText.textContent = currentEpisodeNumber === 0 ? '<3' : String(currentEpisodeNumber).padStart(3, '0');
             dialEl.appendChild(dialText);
             const touchArea = document.createElement('div');
-            touchArea.style.cssText = 'position:absolute;width:225px;height:150px;left:50%;top:50%;transform:translate(-50%,-50%);z-index:10;';
+            touchArea.style.cssText = 'cursor:ew-resize;position:absolute;width:225px;height:150px;left:50%;top:50%;transform:translate(-50%,-50%);z-index:10;';
             dialEl.appendChild(touchArea);
             container.appendChild(dialEl);
 
@@ -256,13 +256,41 @@ const overlayHandlers = {
 
             updateEpisodeContent();
 
-            function spin() {
+            function step(dir) {
                 dialEl.classList.add('dialed');
-                currentEpisodeNumber = (currentEpisodeNumber + 1) % (maxEpisode + 1);
+                currentEpisodeNumber = (currentEpisodeNumber + dir + maxEpisode + 1) % (maxEpisode + 1);
                 playTick(); updateDialText(); updateEpisodeContent();
             }
 
-            dialEl.addEventListener('click', spin);
+            // Mouse: drag left/right, or scroll, like the window by the door.
+            // A plain click still moves forward one.
+            const DRAG_STEP = 12, WHEEL_STEP = 60; // screen px per episode
+            let dragX = null, dragged = false, wheel = 0;
+            dialEl.style.touchAction = 'none';
+            dialEl.addEventListener('pointerdown', e => {
+                if (e.pointerType !== 'mouse' || e.button !== 0) return;
+                dragX = e.clientX; dragged = false;
+                dialEl.setPointerCapture(e.pointerId);
+                e.preventDefault(); // no text selection while dragging
+            });
+            dialEl.addEventListener('pointermove', e => {
+                if (dragX === null) return;
+                while (Math.abs(e.clientX - dragX) >= DRAG_STEP) {
+                    const dir = Math.sign(e.clientX - dragX);
+                    dragX += dir * DRAG_STEP; dragged = true;
+                    step(dir);
+                }
+            });
+            ['pointerup', 'pointercancel'].forEach(type => dialEl.addEventListener(type, () => { dragX = null; }));
+            dialEl.addEventListener('wheel', e => {
+                e.preventDefault();
+                wheel += Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+                if (Math.abs(wheel) >= WHEEL_STEP) { step(Math.sign(wheel)); wheel = 0; }
+            }, { passive: false });
+            dialEl.addEventListener('click', () => {
+                if (!dragged) step(1);
+                dragged = false;
+            });
 
             let touchStartX = 0;
             touchArea.addEventListener('touchstart', e => {
@@ -272,11 +300,8 @@ const overlayHandlers = {
             touchArea.addEventListener('touchmove', e => {
                 const dx = e.touches[0].clientX - touchStartX;
                 if (Math.abs(dx) > 8) {
-                    dialEl.classList.add('dialed');
-                    const dir = dx > 0 ? 1 : -1;
-                    currentEpisodeNumber = (currentEpisodeNumber + dir + maxEpisode + 1) % (maxEpisode + 1);
                     touchStartX = e.touches[0].clientX;
-                    playTick(); updateDialText(); updateEpisodeContent();
+                    step(dx > 0 ? 1 : -1);
                 }
                 e.preventDefault();
             }, { passive: false });
