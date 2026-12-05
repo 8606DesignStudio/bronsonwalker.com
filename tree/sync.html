@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="robots" content="noindex">
+    <title>Sync Test</title>
+    <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital@1&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="tree.css">
+    <link rel="stylesheet" href="hud.css">
+</head>
+<body>
+    <svg id="tree" preserveAspectRatio="xMidYMid meet"></svg>
+    <div id="picks" style="position:fixed;bottom:2%;left:0;right:0;display:flex;flex-wrap:wrap;gap:10px;justify-content:center;padding:0 140px;z-index:5"></div>
+    <div id="answer" style="position:fixed;bottom:9%;left:0;right:0;text-align:center;z-index:5;text-shadow:0 0 6px #000"></div>
+    <button class="btn" id="glasses" style="right:3%">Glasses off</button>
+    <script type="module">
+        import { mountTree } from './tree.js';
+        import * as sound from './sound.js';
+        const FRAME = 1 / 30; // one video frame
+        const A = { title: 'A: as it is now', lag: 0 }, B = { title: 'B: picture one frame ahead', lag: FRAME };
+        const svg = document.getElementById('tree'), glasses = document.getElementById('glasses');
+        const answer = document.getElementById('answer');
+        await mountTree(svg, glasses);
+        let timer, hidden = null;
+        function play(version) {
+            sound.holdBack(version.lag);
+            if (svg.classList.contains('on')) glasses.click();
+            clearTimeout(timer);
+            timer = setTimeout(() => { if (!svg.classList.contains('on')) glasses.click(); }, 700);
+        }
+        function button(title, action) {
+            const b = document.createElement('button');
+            b.className = 'btn';
+            b.style.position = 'static';
+            b.textContent = title;
+            b.onclick = action;
+            document.getElementById('picks').append(b);
+        }
+        for (const v of [A, B]) button(v.title, () => { answer.textContent = v.title; play(v); });
+        button('Blind: surprise me', () => {
+            hidden = Math.random() < .5 ? A : B;
+            answer.textContent = 'Which one was that?';
+            play(hidden);
+        });
+        button('Reveal', () => { if (hidden) answer.textContent = `That was ${hidden.title}`; });
+    </script>
+</body>
+</html>

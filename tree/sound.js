@@ -230,7 +230,9 @@ export function describe(name, positions) {
     }
 }
 
-let ctx = null, running = null;
+let ctx = null, running = null, lag = 0;
+// seconds the sound is held back so the picture leads (see sync.html)
+export function holdBack(seconds) { lag = seconds; }
 
 export function stop() {
     if (!running) return;
@@ -247,7 +249,7 @@ export function wake(positions) {
             // browsers hold audio until a tap; never play it late, out of step
             if (performance.now() - asked > 150) return;
             running = room(ctx);
-            schedule(ctx, running, positions, ctx.currentTime + .02);
+            schedule(ctx, running, positions, ctx.currentTime + .02 + lag);
         });
     } catch (e) { console.warn('tree sound unavailable:', e); }
 }
