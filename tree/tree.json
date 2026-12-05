@@ -16,8 +16,8 @@
   {
    "id": "instagram",
    "name": "Instagram",
-   "sub": "still frames",
-   "url": "https://www.instagram.com/8606designstudio/",
+   "sub": "@BronsonWalkerGraham",
+   "url": "https://www.instagram.com/bronsonwalkergraham/",
    "x": 614,
    "y": 222,
    "r": 32,
@@ -40,7 +40,7 @@
   {
    "id": "youtube",
    "name": "YouTube",
-   "sub": "moving pictures",
+   "sub": "@itsjustbronson",
    "url": "https://www.youtube.com/@itsjustbronson",
    "x": 982,
    "y": 451,
@@ -57,7 +57,7 @@
   {
    "id": "facebook",
    "name": "Facebook",
-   "sub": "the gathering place",
+   "sub": "Heart Emoji",
    "url": "https://www.facebook.com/670336829496439",
    "x": 553,
    "y": 362,
@@ -74,7 +74,7 @@
   {
    "id": "substack",
    "name": "Substack",
-   "sub": "field journal",
+   "sub": "@itsjustbronson",
    "url": "https://itsjustbronson.substack.com",
    "x": 558,
    "y": 544,
