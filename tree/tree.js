@@ -132,7 +132,6 @@ function drawLabel(b, n, parent, editing) {
     const g = el('g', { class: 'tag', 'data-id': b.id, style: `--d:${n * .14}s` }, parent);
     const ring = b.r + 8, left = b.lx < b.x, w = LABEL_WIDTH;
     el('circle', { cx: b.x, cy: b.y, r: ring, class: 'ring' }, g);
-    el('circle', { cx: b.x, cy: b.y, r: ring + 6, class: 'ticks', 'stroke-dasharray': `${ring * .5} ${ring * 1.07}` }, g);
     const a = Math.atan2(b.ly - b.y, b.lx - b.x);
     const end = b.lx + (left ? -w : w);
     el('path', {
@@ -145,7 +144,6 @@ function drawLabel(b, n, parent, editing) {
         const blank = !str && editing && hint;
         el('text', { x: end, y, class: blank ? `${cls} blank` : cls, 'text-anchor': left ? 'start' : 'end' }, g).textContent = blank || str;
     };
-    text('fig', b.ly - 40, `fig. ${n + 1}`);
     text('name', b.ly - 12, b.name, 'add label');
     text('sub', b.ly + 26, b.sub, 'add description');
 }
