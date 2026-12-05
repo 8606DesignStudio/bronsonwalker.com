@@ -16,8 +16,7 @@
     <script type="module">
         import { mountTree } from './tree.js';
         import * as sound from './sound.js';
-        const FRAME = 1 / 30; // one video frame
-        const A = { title: 'A: as it is now', lag: 0 }, B = { title: 'B: picture one frame ahead', lag: FRAME };
+                const A = { title: 'A: no hold', lag: 0 }, B = { title: 'B: picture one frame ahead (live)', lag: sound.FRAME };
         const svg = document.getElementById('tree'), glasses = document.getElementById('glasses');
         const answer = document.getElementById('answer');
         await mountTree(svg, glasses);

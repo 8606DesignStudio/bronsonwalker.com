@@ -230,9 +230,11 @@ export function describe(name, positions) {
     }
 }
 
-let ctx = null, running = null, lag = 0;
-// seconds the sound is held back so the picture leads (see sync.html)
-export function holdBack(seconds) { lag = seconds; }
+// Standing rule: the picture leads its sound by one video frame, so the two feel
+// simultaneous. Chosen by blind test (toolkit/notes/sound-design.md).
+export const FRAME = 1 / 30;
+let ctx = null, running = null, lag = FRAME;
+export function holdBack(seconds) { lag = seconds; } // for sync.html's A/B test
 
 export function stop() {
     if (!running) return;
