@@ -3,18 +3,31 @@
 <head>
     <meta charset="UTF-8">
     <meta name="robots" content="noindex">
-    <title>Tree Sounds</title>
+    <title>Sound Design Tool</title>
     <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital@1&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="tree.css">
     <link rel="stylesheet" href="hud.css">
+    <style>
+        .pick { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+        .peek { width: 38px; height: 30px; padding: 5px; background: #000; border: 1.5px solid #F5B800; border-radius: 6px; cursor: pointer; }
+        .peek svg { display: block; width: 100%; height: 100%; fill: none; stroke: #F5B800; stroke-width: 2; stroke-linecap: round; }
+        dialog { margin: auto; padding: 0; width: min(94vw, 1300px); max-height: 92vh; overflow: auto; border: 1.5px solid #F5B800; border-radius: 8px; background: #1a1a19; }
+        dialog::backdrop { background: rgba(0,0,0,.6); }
+        dialog svg { display: block; width: 100%; height: auto; max-height: 88vh; }
+    </style>
 </head>
 <body>
     <svg id="tree" preserveAspectRatio="xMidYMid meet"></svg>
-    <div id="picks" style="position:fixed;bottom:2%;left:0;right:0;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:0 140px;z-index:5"></div>
+    <div id="picks" style="position:fixed;bottom:2%;left:0;right:0;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:flex-end;padding:0 140px;z-index:5"></div>
     <button class="btn" id="glasses" style="right:3%">Glasses off</button>
+    <dialog id="graph"></dialog>
     <script type="module">
         import { mountTree } from './tree.js';
         import * as sound from './sound.js';
+        import { graph } from './graph.js';
+        const popup = document.getElementById('graph');
+        popup.onclick = () => popup.close(); // click anywhere, or Esc
+        const tree = await (await fetch('tree.json', { cache: 'no-store' })).json();
         const svg = document.getElementById('tree'), glasses = document.getElementById('glasses');
         await mountTree(svg, glasses);
         let timer;
@@ -29,7 +42,21 @@
                 clearTimeout(timer);
                 timer = setTimeout(() => { if (!svg.classList.contains('on')) glasses.click(); }, 450);
             };
-            document.getElementById('picks').append(b);
+            const column = document.createElement('div');
+            column.className = 'pick';
+            if (name !== 'tube') {
+                const peek = document.createElement('button');
+                peek.className = 'peek';
+                peek.title = `Show the graph for ${title}`;
+                peek.innerHTML = '<svg viewBox="0 0 24 16"><path d="M2 9v-2M6 12V4M10 15V1M14 11V5M18 13V3M22 9V7"/></svg>';
+                peek.onclick = () => {
+                    popup.innerHTML = graph(name, title, tree.berries.map(x => x.name));
+                    popup.showModal();
+                };
+                column.append(peek);
+            }
+            column.append(b);
+            document.getElementById('picks').append(column);
         }
     </script>
 </body>

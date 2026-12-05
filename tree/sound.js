@@ -11,6 +11,9 @@ const LEVEL = 1; // overall loudness of the whole wake-up
 
 const vary = (v, amount = .1) => v * (1 + (Math.random() * 2 - 1) * amount);
 
+// filled only while describe() is listening, for the sound design graphs
+let log = null, label = null;
+
 function noiseBuffer(ctx, seconds, decay = 0) {
     const b = ctx.createBuffer(1, ctx.sampleRate * seconds, ctx.sampleRate);
     const d = b.getChannelData(0);
@@ -44,6 +47,7 @@ function shape(ctx, out, t, peak, attack, decay) {
 }
 
 function hiss(ctx, noise, out, t, type, freq, q, peak, attack, decay) {
+    log?.push({ kind: 'ring', label, t, freq, peak, attack, decay });
     const s = ctx.createBufferSource(), f = ctx.createBiquadFilter();
     s.buffer = noise;
     f.type = type; f.Q.value = q; f.frequency.setValueAtTime(vary(freq), t);
@@ -60,7 +64,7 @@ function tone(ctx, out, t, freq, peak, attack, decay) {
 }
 
 // How bright the ring is, moment to moment, as hud.css steps it on: [seconds, level]
-const FLICKER = [[0, .15], [.04, .3], [.08, .5], [.12, .65], [.16, .8], [.2, .9], [.22, .75], [.24, .6], [.26, .45], [.28, .3], [.3, .2], [.34, .35], [.38, .55], [.42, .7], [.46, .85], [.5, 1]];
+export const FLICKER = [[0, .15], [.04, .3], [.08, .5], [.12, .65], [.16, .8], [.2, .9], [.22, .75], [.24, .6], [.26, .45], [.28, .3], [.3, .2], [.34, .35], [.38, .55], [.42, .7], [.46, .85], [.5, 1]];
 
 // The first version (live): a separate stack of events for every label.
 const perLabel = {
@@ -123,6 +127,7 @@ function wander(param, t, length, centre, amount, every = .11) {
 }
 
 function bed(ctx, noise, out, t, b, type, freq, q, gain, drift = .02) {
+    log?.push({ kind: 'bed', t, freq, gain, curve: b.curve });
     const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), glow = ctx.createGain();
     s.buffer = noise; s.loop = true;
     f.type = type; f.Q.value = q;
@@ -145,6 +150,7 @@ const VOICES = {
         bed(ctx, noise, out, t, b, 'bandpass', 311, 50, .5, .01);
         const notes = [622, 831, 740, 1047, 932, 554];
         b.strikes.forEach((k, n) => {
+            label = n;
             hiss(ctx, noise, out, t + k.at + .05, 'bandpass', vary(notes[n % notes.length], .01) , 90, .7 * k.force, .11, .75);
             hiss(ctx, noise, out, t + k.at + vary(.34, .15), 'bandpass', vary(notes[n % notes.length] / 2, .01), 60, .55 * k.force, .08, .55);
         });
@@ -153,7 +159,7 @@ const VOICES = {
     sonarPipes(ctx, noise, out, t, b) {
         VOICES.deep(ctx, noise, out, t, b);
         const notes = [630, 840, 1050, 945, 1260, 560];
-        b.strikes.forEach((k, n) => hiss(ctx, noise, out, t + k.at + vary(.09, .3), 'bandpass', vary(notes[n % notes.length], .006), 100, .5 * k.force, .16, .85));
+        b.strikes.forEach((k, n) => { label = n; hiss(ctx, noise, out, t + k.at + vary(.09, .3), 'bandpass', vary(notes[n % notes.length], .006), 100, .5 * k.force, .16, .85); });
     },
     // C: pipe organ. Held pipes in slightly out-of-tune pairs, so they slowly beat;
     // each label leans a little more breath into its own pipe.
@@ -161,17 +167,17 @@ const VOICES = {
         [[210, 70, .8], [315, 80, .5]].forEach(([f, q, g]) => bed(ctx, noise, out, t, b, 'bandpass', f, q, g, .008));
         [622, 831].forEach(f => [1, 1.007].forEach(k => bed(ctx, noise, out, t, b, 'bandpass', f * k, 110, .32, .004)));
         const notes = [415, 554, 622, 466, 740, 370];
-        b.strikes.forEach((k, n) => [1, 1.008].forEach(d => hiss(ctx, noise, out, t + k.at, 'bandpass', vary(notes[n % notes.length], .005) * d, 85, .38 * k.force, .24, .7)));
+        b.strikes.forEach((k, n) => { label = n; [1, 1.008].forEach(d => hiss(ctx, noise, out, t + k.at, 'bandpass', vary(notes[n % notes.length], .005) * d, 85, .38 * k.force, .24, .7)); });
     },
     // E: deep glass. The chorus an octave down, each pipe sagging in pitch as it
     // fades, over a faint sonar floor.
     deepGlass(ctx, noise, out, t, b) {
         [[140, 40, .7], [210, 55, .55]].forEach(([f, q, g]) => bed(ctx, noise, out, t, b, 'bandpass', f, q, g, .012));
         const notes = [311, 415, 370, 523, 466, 277];
-        b.strikes.forEach((k, n) => [[1, 80, .85, 1.05], [2.003, 100, .45, .6], [3.01, 110, .18, .35]].forEach(([h, q, g, ring]) => {
+        b.strikes.forEach((k, n) => { label = n; [[1, 80, .85, 1.05], [2.003, 100, .45, .6], [3.01, 110, .18, .35]].forEach(([h, q, g, ring]) => {
             const f = hiss(ctx, noise, out, t + k.at + .05, 'bandpass', vary(notes[n % notes.length] * h, .006), q, g * k.force, .13, ring);
             f.frequency.exponentialRampToValueAtTime(notes[n % notes.length] * h * .975, t + k.at + .18 + ring);
-        }));
+        }); });
     }
 };
 
@@ -201,6 +207,22 @@ export function schedule(ctx, out, positions, start, name = voice) {
     trim.gain.value = TRIM[name] || 1;
     trim.connect(side);
     VOICES[name](ctx, noise, trim, start, brightness(positions.length));
+}
+
+// For the graphs: play a voice into nowhere with every random number held at
+// its middle, and report what it asked for.
+export function describe(name, positions) {
+    const random = Math.random;
+    log = [];
+    try {
+        Math.random = () => .5;
+        const silent = new OfflineAudioContext(2, 128, 48000);
+        schedule(silent, silent.createGain(), positions, 0, name);
+        return log;
+    } finally {
+        Math.random = random;
+        log = null;
+    }
 }
 
 let ctx = null, running = null;
