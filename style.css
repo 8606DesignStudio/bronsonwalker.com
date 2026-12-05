@@ -298,3 +298,15 @@ body {
   z-index: 11; /* above the door's color wash, so paper stays its own color */
   pointer-events: none;
 }
+
+/* cockpit: invisible episode slider along the bottom of the windshield */
+#dial-strip {
+  position: absolute;
+  left: 30.5%;
+  width: 42%;
+  top: 35%;
+  height: 12%;
+  z-index: 31;
+  cursor: ew-resize;
+  touch-action: none;
+}

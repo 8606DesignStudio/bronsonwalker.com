@@ -228,7 +228,7 @@ const overlayHandlers = {
             dialText.textContent = currentEpisodeNumber === 0 ? '<3' : String(currentEpisodeNumber).padStart(3, '0');
             dialEl.appendChild(dialText);
             const touchArea = document.createElement('div');
-            touchArea.style.cssText = 'cursor:ew-resize;position:absolute;width:225px;height:150px;left:50%;top:50%;transform:translate(-50%,-50%);z-index:10;';
+            touchArea.style.cssText = 'position:absolute;width:225px;height:150px;left:50%;top:50%;transform:translate(-50%,-50%);z-index:10;';
             dialEl.appendChild(touchArea);
             container.appendChild(dialEl);
 
@@ -262,35 +262,36 @@ const overlayHandlers = {
                 playTick(); updateDialText(); updateEpisodeContent();
             }
 
-            // Mouse: drag left/right, or scroll, like the window by the door.
-            // A plain click still moves forward one.
+            dialEl.addEventListener('click', () => step(1));
+
+            // The slider: the strip along the bottom of the windshield, where the
+            // double arrow sits. Drag (mouse or finger) or scroll, like the window
+            // by the door. It stays there after the arrow disappears.
+            const strip = document.createElement('div');
+            strip.id = 'dial-strip';
+            container.appendChild(strip);
             const DRAG_STEP = 12, WHEEL_STEP = 60; // screen px per episode
-            let dragX = null, dragged = false, wheel = 0;
-            dialEl.style.touchAction = 'none';
-            dialEl.addEventListener('pointerdown', e => {
-                if (e.pointerType !== 'mouse' || e.button !== 0) return;
-                dragX = e.clientX; dragged = false;
-                dialEl.setPointerCapture(e.pointerId);
+            let dragX = null, wheel = 0;
+            strip.addEventListener('pointerdown', e => {
+                if (e.button !== 0) return;
+                dragX = e.clientX;
+                strip.setPointerCapture(e.pointerId);
                 e.preventDefault(); // no text selection while dragging
             });
-            dialEl.addEventListener('pointermove', e => {
+            strip.addEventListener('pointermove', e => {
                 if (dragX === null) return;
                 while (Math.abs(e.clientX - dragX) >= DRAG_STEP) {
                     const dir = Math.sign(e.clientX - dragX);
-                    dragX += dir * DRAG_STEP; dragged = true;
+                    dragX += dir * DRAG_STEP;
                     step(dir);
                 }
             });
-            ['pointerup', 'pointercancel'].forEach(type => dialEl.addEventListener(type, () => { dragX = null; }));
-            dialEl.addEventListener('wheel', e => {
+            ['pointerup', 'pointercancel'].forEach(type => strip.addEventListener(type, () => { dragX = null; }));
+            strip.addEventListener('wheel', e => {
                 e.preventDefault();
                 wheel += Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
                 if (Math.abs(wheel) >= WHEEL_STEP) { step(Math.sign(wheel)); wheel = 0; }
             }, { passive: false });
-            dialEl.addEventListener('click', () => {
-                if (!dragged) step(1);
-                dragged = false;
-            });
 
             let touchStartX = 0;
             touchArea.addEventListener('touchstart', e => {
