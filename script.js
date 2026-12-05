@@ -486,6 +486,7 @@ function initFullscreenOverlay() {
         '@keyframes overlayFlicker{0%{opacity:1}5%{opacity:0.1}12%{opacity:1}18%{opacity:0.15}26%{opacity:1}100%{opacity:0}}',
         '.fs-overlay{position:relative;overflow:hidden}',
         '.fs-overlay::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(to bottom,transparent 0px,transparent 2px,rgba(0,0,0,0.12) 2px,rgba(0,0,0,0.12) 4px);pointer-events:none}',
+        '.fs-return::after{display:none}', // no scanlines: just the photo, slightly soft
         '@keyframes enterPulse{0%,100%{box-shadow:0 0 8px rgba(245,184,0,0.3),inset 0 0 0 1.5px #F5B800}50%{box-shadow:0 0 20px rgba(245,184,0,0.7),inset 0 0 0 1.5px #F5B800}}'
     ].join('\n');
     document.head.appendChild(style);
@@ -517,14 +518,15 @@ function initFullscreenOverlay() {
         }, 1400);
     }
 
-    // Only ever shown again after leaving: lighter, so the place you're
+    // Only ever shown again after leaving: barely soft, so the place you're
     // coming back to is visible (blurred) behind a RETURN button.
     function showReturn() {
+        overlay.classList.add('fs-return');
         enterBtn.textContent = 'RETURN';
         enterBtn.style.display = '';
         enterBtn.style.transform = 'translateY(0)';
         enterBtn.style.boxShadow = '0 0 8px rgba(245,184,0,0.3)';
-        overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(10,5,0,0.12);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);display:flex;align-items:center;justify-content:center;';
+        overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;background:transparent;backdrop-filter:blur(2.5px);-webkit-backdrop-filter:blur(2.5px);display:flex;align-items:center;justify-content:center;';
     }
 
     function doEnterFullscreen() {
