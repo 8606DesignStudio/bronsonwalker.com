@@ -3,6 +3,8 @@
 // (gold rings, leader lines, labels), which ignores scene lighting.
 // All positions are in the background image's own pixels.
 
+import * as sound from './sound.js';
+
 const NS = 'http://www.w3.org/2000/svg';
 const S = 192; // berry texture size, px
 export const LABEL_WIDTH = 235; // underline length, photo px
@@ -130,7 +132,7 @@ async function drawBerry(b, light, parent) {
 }
 
 function drawLabel(b, n, parent, editing) {
-    const g = el('g', { class: 'tag', 'data-id': b.id, style: `--d:${n * .14}s` }, parent);
+    const g = el('g', { class: 'tag', 'data-id': b.id, style: `--d:${n * sound.STAGGER}s` }, parent);
     const ring = b.r + 8, left = b.lx < b.x, w = LABEL_WIDTH;
     el('circle', { cx: b.x, cy: b.y, r: ring, class: 'ring' }, g);
     const a = Math.atan2(b.ly - b.y, b.lx - b.x);
@@ -171,7 +173,9 @@ export async function mountTree(svg, button) {
     const data = await res.json();
     await render(svg, data);
 
+    const positions = data.berries.map(b => b.x / data.width * 2 - 1);
     function wear(on) {
+        if (on) sound.wake(positions); else sound.stop();
         svg.classList.toggle('on', on);
         button.textContent = on ? 'Glasses off' : 'Glasses on';
     }
