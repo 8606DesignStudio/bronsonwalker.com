@@ -1,4 +1,4 @@
-// The HUD waking up: a ship's old fluorescent tube, once per label.
+// The HUD waking up. Live voice: glass tubes. Others are kept for the sound tool.
 // Timed to hud.css: each label starts STAGGER after the last, its arm draws for
 // .55s, and its ring and text stutter on (peak .2s, dip .3s, full .5s).
 //
@@ -66,7 +66,7 @@ function tone(ctx, out, t, freq, peak, attack, decay) {
 // How bright the ring is, moment to moment, as hud.css steps it on: [seconds, level]
 export const FLICKER = [[0, .15], [.04, .3], [.08, .5], [.12, .65], [.16, .8], [.2, .9], [.22, .75], [.24, .6], [.26, .45], [.28, .3], [.3, .2], [.34, .35], [.38, .55], [.42, .7], [.46, .85], [.5, 1]];
 
-// The first version (live): a separate stack of events for every label.
+// The first version: a separate stack of events for every label.
 const perLabel = {
     tube(ctx, out, noise, t) {
         // the arm growing outward: air opening up
@@ -188,7 +188,7 @@ const VOICES = {
 
 const TRIM = { glass: 2.4, glassSonar: 1, shimmer: 1.2, tubes: 1.18 }; // evens out loudness between candidates
 
-let voice = 'tube';
+let voice = 'tubes'; // live on the site: glass tubes (chosen 2026-12-05)
 export function use(name) { voice = name; }
 
 // positions: each berry's place across the photo, -1 (left) to 1 (right)
