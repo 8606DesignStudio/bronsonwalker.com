@@ -46,11 +46,11 @@ function shape(ctx, out, t, peak, attack, decay) {
     return g;
 }
 
-function hiss(ctx, noise, out, t, type, freq, q, peak, attack, decay) {
+function hiss(ctx, noise, out, t, type, freq, q, peak, attack, decay, drift = .1) {
     log?.push({ kind: 'ring', label, t, freq, peak, attack, decay });
     const s = ctx.createBufferSource(), f = ctx.createBiquadFilter();
     s.buffer = noise;
-    f.type = type; f.Q.value = q; f.frequency.setValueAtTime(vary(freq), t);
+    f.type = type; f.Q.value = q; f.frequency.setValueAtTime(vary(freq, drift), t);
     s.connect(f); f.connect(shape(ctx, out, t, vary(peak), attack, decay));
     s.start(t, Math.random() * (noise.duration - 1)); s.stop(t + attack + decay + .05);
     return f;
@@ -127,7 +127,7 @@ function wander(param, t, length, centre, amount, every = .11) {
 }
 
 function bed(ctx, noise, out, t, b, type, freq, q, gain, drift = .02) {
-    log?.push({ kind: 'bed', t, freq, gain, curve: b.curve });
+    log?.push({ kind: label === null ? 'bed' : 'swell', label, t, freq, gain, curve: b.curve });
     const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), glow = ctx.createGain();
     s.buffer = noise; s.loop = true;
     f.type = type; f.Q.value = q;
@@ -138,6 +138,32 @@ function bed(ctx, noise, out, t, b, type, freq, q, gain, drift = .02) {
     s.connect(f); f.connect(glow); glow.connect(g); g.connect(out);
     s.start(t, Math.random() * 1.5); s.stop(t + b.length + .05);
     return f;
+}
+
+// D's label notes, and a felt blanket to put over them
+const GLASS = [622, 831, 740, 1047, 932, 554];
+
+function muffle(ctx, out, cutoff, stages = 1) {
+    let next = out;
+    for (let i = 0; i < stages; i++) {
+        const f = ctx.createBiquadFilter();
+        f.type = 'lowpass'; f.frequency.value = cutoff; f.Q.value = .4;
+        f.connect(next);
+        next = f;
+    }
+    return next;
+}
+
+// each label's ring and its lower answer, pitched to within about 1% so they
+// sit in tune over the held notes
+function chime(ctx, noise, out, t, b, loud, slow) {
+    b.strikes.forEach((k, n) => {
+        label = n;
+        const f = GLASS[n % GLASS.length];
+        hiss(ctx, noise, out, t + k.at + .03, 'bandpass', f, 90, .7 * loud * k.force, .11 * slow, .75 * slow, .008);
+        hiss(ctx, noise, out, t + k.at + vary(.32, .15), 'bandpass', f / 2, 60, .55 * loud * k.force, .08 * slow, .55 * slow, .008);
+    });
+    label = null;
 }
 
 const VOICES = {
@@ -155,33 +181,32 @@ const VOICES = {
             hiss(ctx, noise, out, t + k.at + vary(.34, .15), 'bandpass', vary(notes[n % notes.length] / 2, .01), 60, .55 * k.force, .08, .55);
         });
     },
-    // B: pipes over sonar. A's floor, with glass pipes tuned to its own harmonics.
-    sonarPipes(ctx, noise, out, t, b) {
+    // B: soft glass. A's held notes, D's label notes with the edge taken off.
+    softGlass(ctx, noise, out, t, b) {
         VOICES.deep(ctx, noise, out, t, b);
-        const notes = [630, 840, 1050, 945, 1260, 560];
-        b.strikes.forEach((k, n) => { label = n; hiss(ctx, noise, out, t + k.at + vary(.09, .3), 'bandpass', vary(notes[n % notes.length], .006), 100, .5 * k.force, .16, .85); });
+        chime(ctx, noise, muffle(ctx, out, 850), t, b, 1.25, 1.7);
     },
-    // C: pipe organ. Held pipes in slightly out-of-tune pairs, so they slowly beat;
-    // each label leans a little more breath into its own pipe.
-    organ(ctx, noise, out, t, b) {
-        [[210, 70, .8], [315, 80, .5]].forEach(([f, q, g]) => bed(ctx, noise, out, t, b, 'bandpass', f, q, g, .008));
-        [622, 831].forEach(f => [1, 1.007].forEach(k => bed(ctx, noise, out, t, b, 'bandpass', f * k, 110, .32, .004)));
-        const notes = [415, 554, 622, 466, 740, 370];
-        b.strikes.forEach((k, n) => { label = n; [1, 1.008].forEach(d => hiss(ctx, noise, out, t + k.at, 'bandpass', vary(notes[n % notes.length], .005) * d, 85, .38 * k.force, .24, .7)); });
+    // C: muffled glass. The same notes heard through a bulkhead, slower still.
+    muffledGlass(ctx, noise, out, t, b) {
+        VOICES.deep(ctx, noise, out, t, b);
+        chime(ctx, noise, muffle(ctx, out, 520, 2), t, b, 1.7, 2.3);
     },
-    // E: deep glass. The chorus an octave down, each pipe sagging in pitch as it
-    // fades, over a faint sonar floor.
-    deepGlass(ctx, noise, out, t, b) {
-        [[140, 40, .7], [210, 55, .55]].forEach(([f, q, g]) => bed(ctx, noise, out, t, b, 'bandpass', f, q, g, .012));
-        const notes = [311, 415, 370, 523, 466, 277];
-        b.strikes.forEach((k, n) => { label = n; [[1, 80, .85, 1.05], [2.003, 100, .45, .6], [3.01, 110, .18, .35]].forEach(([h, q, g, ring]) => {
-            const f = hiss(ctx, noise, out, t + k.at + .05, 'bandpass', vary(notes[n % notes.length] * h, .006), q, g * k.force, .13, ring);
-            f.frequency.exponentialRampToValueAtTime(notes[n % notes.length] * h * .975, t + k.at + .18 + ring);
-        }); });
+    // E: breathing glass. Nothing is struck: each label's note swells and
+    // flutters with its own light, the way the sonar does.
+    swellGlass(ctx, noise, out, t, b) {
+        VOICES.deep(ctx, noise, out, t, b);
+        const soft = muffle(ctx, out, 1100);
+        b.strikes.forEach((k, n) => {
+            const own = brightness(1), f = GLASS[n % GLASS.length];
+            label = n;
+            bed(ctx, noise, soft, t + k.at, own, 'bandpass', f, 80, .72 * k.force, .008);
+            bed(ctx, noise, soft, t + k.at, own, 'bandpass', f / 2, 60, .46 * k.force, .008);
+        });
+        label = null;
     }
 };
 
-const TRIM = { glass: 2.4, sonarPipes: 1, organ: 1.7, deepGlass: 1.5 }; // evens out loudness between candidates
+const TRIM = { glass: 2.4 }; // evens out loudness between candidates
 
 let voice = 'tube';
 export function use(name) { voice = name; }

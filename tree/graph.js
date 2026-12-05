@@ -16,8 +16,9 @@ const light = u => u < 0 ? 0 : u < .5 ? FLICKER.reduce((v, [at, l]) => u >= at ?
 export function graph(name, title, labels) {
     const events = describe(name, labels.map(() => 0));
     const rings = events.filter(e => e.kind === 'ring');
+    const swells = events.filter(e => e.kind === 'swell'), own = [...rings, ...swells];
     const beds = events.filter(e => e.kind === 'bed').sort((a, b) => b.freq - a.freq);
-    const end = Math.ceil(10 * Math.max(...rings.map(e => e.t + e.attack + e.decay), ...beds.map(e => e.t + e.curve.length * .005))) / 10;
+    const end = Math.ceil(10 * Math.max(...rings.map(e => e.t + e.attack + e.decay), ...swells.map(e => e.t + e.curve.length * .005), ...beds.map(e => e.t + e.curve.length * .005))) / 10;
     const X = t => LEFT + t / end * (W - LEFT - RIGHT);
     const out = [];
     const text = (x, y, s, size = 17, fill = INK, anchor = 'start', weight = 400) =>
@@ -28,13 +29,13 @@ export function graph(name, title, labels) {
         out.push(`<path d="M ${X(points[0][0])} ${base} ${d} L ${X(points.at(-1)[0])} ${base} Z" fill="${colour}" fill-opacity=".5" stroke="${colour}" stroke-width="2"/>`);
     };
 
-    const LABEL_ROW = rings.length ? 96 : 62, BED_ROW = 74;
+    const LABEL_ROW = own.length ? 96 : 62, BED_ROW = 74;
     const top = 108, bedTop = top + 30 + LABEL_ROW * labels.length + 20;
     const bottom = beds.length ? bedTop + 24 + BED_ROW * beds.length : bedTop;
     const H = bottom + 120;
 
     text(30, 44, title, 28, INK, 'start', 700);
-    const key = rings.length ? [[SOUND, 'sound']] : [[LIGHT, 'light from each label (silent by itself)'], [SOUND, 'sound']];
+    const key = own.length ? [[SOUND, 'sound']] : [[LIGHT, 'light from each label (silent by itself)'], [SOUND, 'sound']];
     key.forEach(([colour, s], i) => {
         const x = 30 + i * 360;
         out.push(`<rect x="${x}" y="64" width="16" height="16" rx="3" fill="${colour}"/>`);
@@ -46,18 +47,23 @@ export function graph(name, title, labels) {
     }
     text(X(end / 2), bottom + 50, 'seconds after the glasses come on', 15, SOFT, 'middle');
 
-    text(30, top + 14, rings.length ? 'EACH LABEL\'S OWN SOUNDS' : 'WHAT DRIVES IT', 14, SOFT, 'start', 700);
+    text(30, top + 14, own.length ? 'EACH LABEL\'S OWN SOUNDS' : 'WHAT DRIVES IT', 14, SOFT, 'start', 700);
     const loudest = Math.max(...rings.map(e => e.peak), 0);
     labels.forEach((label, n) => {
         const base = top + 30 + LABEL_ROW * (n + 1) - 8;
         line(30, base, W - RIGHT, base);
         text(30, base - 18, label, 18, INK, 'start', 700);
-        if (!rings.length) {
+        if (!own.length) {
             const points = Array.from({ length: Math.round(end / .005) + 1 }, (_, i) => [i * .005, light(i * .005 - n * STAGGER) ** 2 * 44]);
             return area(points, base, LIGHT);
         }
-        const mine = rings.filter(e => e.label === n).sort((a, b) => a.t - b.t || a.freq - b.freq);
+        const mine = own.filter(e => e.label === n).sort((a, b) => a.t - b.t || a.freq - b.freq);
         for (const e of mine) {
+            if (e.kind === 'swell') {
+                const tall = e.gain / Math.max(...swells.map(o => o.gain)) * 52;
+                area(Array.from(e.curve, (v, k) => [e.t + k * .005, v * tall]), base, SOUND);
+                continue;
+            }
             const height = e.peak / loudest * 52, points = [[e.t, 0]];
             for (let i = 0; i <= 60; i++) {
                 const u = e.decay * i / 60;
