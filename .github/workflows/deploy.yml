@@ -4,6 +4,7 @@
 #   DEPLOY_HOST  the server's address
 #   DEPLOY_USER  the user to log in as
 #   DEPLOY_KEY   the private half of an SSH key that user accepts
+# and optionally DEPLOY_PORT if SSH isn't on port 22.
 #
 # It only uploads files that changed since the last successful deploy, the same
 # way the manual scp steps did. It never deletes anything on the server, and it
@@ -45,17 +46,46 @@ jobs:
           DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
         run: |
-          if [ -z "$DEPLOY_KEY" ] || [ -z "$DEPLOY_HOST" ] || [ -z "$DEPLOY_USER" ]; then
+          # Tidy stray spaces or line breaks pasted into the secrets.
+          HOST=$(printf '%s' "$DEPLOY_HOST" | tr -d '[:space:]')
+          USERNAME=$(printf '%s' "$DEPLOY_USER" | tr -d '[:space:]')
+          PORT=$(printf '%s' "${DEPLOY_PORT:-22}" | tr -d '[:space:]')
+          if [ -z "$DEPLOY_KEY" ] || [ -z "$HOST" ] || [ -z "$USERNAME" ]; then
             echo "::error::Add the DEPLOY_HOST, DEPLOY_USER and DEPLOY_KEY secrets under Settings > Secrets and variables > Actions, then re-run this."
             exit 1
           fi
+          case "$HOST" in
+            *@*|*/*|*:*) echo "::error::DEPLOY_HOST should be just the server's address, like 203.0.113.5, with no user name, http or port."; exit 1;;
+          esac
           mkdir -p ~/.ssh && chmod 700 ~/.ssh
-          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KEY" | tr -d '\r' > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
-          ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts 2>/dev/null
-          printf 'Host site\n  HostName %s\n  User %s\n  IdentityFile ~/.ssh/deploy_key\n  IdentitiesOnly yes\n' \
-            "$DEPLOY_HOST" "$DEPLOY_USER" > ~/.ssh/config
+          if ! ssh-keygen -y -f ~/.ssh/deploy_key > /dev/null 2>&1; then
+            echo "::error::DEPLOY_KEY isn't a usable private key. Paste the whole private key file, from the BEGIN line to the END line, with no passphrase."
+            exit 1
+          fi
+          ok=
+          for i in 1 2 3; do
+            if ssh-keyscan -T 15 -p "$PORT" -H "$HOST" >> ~/.ssh/known_hosts 2>/dev/null && [ -s ~/.ssh/known_hosts ]; then ok=1; break; fi
+            sleep 5
+          done
+          if [ -z "$ok" ]; then
+            echo "::error::Couldn't reach SSH on the server at port $PORT from GitHub. Check the DEPLOY_HOST address, and that the server's firewall lets SSH in from anywhere, not only from your home."
+            exit 1
+          fi
+          printf 'Host site\n  HostName %s\n  Port %s\n  User %s\n  IdentityFile ~/.ssh/deploy_key\n  IdentitiesOnly yes\n  BatchMode yes\n  ConnectTimeout 20\n' \
+            "$HOST" "$PORT" "$USERNAME" > ~/.ssh/config
+          if ! ssh site true; then
+            echo "::error::The server turned down the key. Check that the public half of the deploy key is in ~/.ssh/authorized_keys for that user."
+            exit 1
+          fi
+          echo "Connected to the server."
+          if ! ssh site "command -v rsync" > /dev/null; then
+            echo "::error::rsync isn't installed on the server. Install it there (on Ubuntu or Debian: apt install rsync), then re-run this."
+            exit 1
+          fi
 
       - name: Work out which files changed
         env:
