@@ -1,0 +1,88 @@
+# Uploads the site to the web server whenever main changes.
+#
+# Needs three repository secrets (Settings > Secrets and variables > Actions):
+#   DEPLOY_HOST  the server's address
+#   DEPLOY_USER  the user to log in as
+#   DEPLOY_KEY   the private half of an SSH key that user accepts
+#
+# It only uploads files that changed since the last successful deploy, the same
+# way the manual scp steps did. It never deletes anything on the server, and it
+# skips repo-only folders (.github, docs, scripts, assets/unused).
+name: Deploy site
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      since:
+        description: "Upload files changed since this commit (leave empty to carry on from the last deploy)"
+        required: false
+
+concurrency:
+  group: deploy-site
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      SITE_DIR: /var/www/bronsonwalker.com
+      # Last deployed commit, kept in the deploy user's home on the server (outside the web root).
+      MARKER: .bronsonwalker-deployed-commit
+      # The version that was live when this workflow was added (Dec 18, 2026).
+      FIRST_BASE: f3778cbbd9056280fff5688b326e5a2dd4a76219
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up SSH
+        env:
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+        run: |
+          if [ -z "$DEPLOY_KEY" ] || [ -z "$DEPLOY_HOST" ] || [ -z "$DEPLOY_USER" ]; then
+            echo "::error::Add the DEPLOY_HOST, DEPLOY_USER and DEPLOY_KEY secrets under Settings > Secrets and variables > Actions, then re-run this."
+            exit 1
+          fi
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          printf 'Host site\n  HostName %s\n  User %s\n  IdentityFile ~/.ssh/deploy_key\n  IdentitiesOnly yes\n' \
+            "$DEPLOY_HOST" "$DEPLOY_USER" > ~/.ssh/config
+
+      - name: Work out which files changed
+        env:
+          SINCE: ${{ github.event.inputs.since }}
+        run: |
+          BASE="$SINCE"
+          if [ -z "$BASE" ]; then BASE=$(ssh site "cat ~/$MARKER 2>/dev/null" || true); fi
+          if [ -z "$BASE" ]; then BASE="$FIRST_BASE"; fi
+          if ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            echo "::error::Can't find starting commit $BASE. Run this workflow by hand with a commit in the 'since' box."
+            exit 1
+          fi
+          echo "Uploading changes from $BASE to $GITHUB_SHA"
+          git diff --name-only --no-renames --diff-filter=d "$BASE" "$GITHUB_SHA" \
+            | grep -v -E '^(\.github/|docs/|scripts/|assets/unused/|\.gitignore$)' > "$RUNNER_TEMP/files.txt" || true
+          git diff --name-only --no-renames --diff-filter=D "$BASE" "$GITHUB_SHA" > "$RUNNER_TEMP/removed.txt" || true
+          echo "Files to upload:"; cat "$RUNNER_TEMP/files.txt"
+          if [ -s "$RUNNER_TEMP/removed.txt" ]; then
+            echo "Removed from the repo but left on the server:"; cat "$RUNNER_TEMP/removed.txt"
+          fi
+
+      - name: Upload
+        run: |
+          if [ -s "$RUNNER_TEMP/files.txt" ]; then
+            # -rlpt: no owner/group copying, so files land owned by the login user like scp did. No --delete.
+            rsync -rlptv --files-from="$RUNNER_TEMP/files.txt" ./ "site:$SITE_DIR/"
+          else
+            echo "Nothing to upload."
+          fi
+          ssh site "echo $GITHUB_SHA > ~/$MARKER"
