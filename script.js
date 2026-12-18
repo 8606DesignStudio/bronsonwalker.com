@@ -485,17 +485,18 @@ const overlayHandlers = {
                 doorwayLayer.innerHTML = `
                   <defs>
                     <clipPath id="doorway-clip"><path d="${doorD}"/></clipPath>
-                    <filter id="doorway-shimmer" filterUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
-                      <feTurbulence type="fractalNoise" baseFrequency="0.09 0.22" numOctaves="2" seed="3">
-                        <animate attributeName="baseFrequency" dur="5s" repeatCount="indefinite"
-                                 values="0.09 0.22;0.11 0.27;0.09 0.22"/>
+                    <filter id="doorway-shimmer" filterUnits="userSpaceOnUse" x="0" y="0" width="100" height="100"
+                            color-interpolation-filters="sRGB">
+                      <feTurbulence type="fractalNoise" baseFrequency="0.035 0.06" numOctaves="1" seed="3">
+                        <animate attributeName="baseFrequency" dur="6s" repeatCount="indefinite"
+                                 values="0.035 0.06;0.045 0.075;0.035 0.06"/>
                       </feTurbulence>
-                      <feDisplacementMap in="SourceGraphic" scale="0.7" xChannelSelector="R" yChannelSelector="G"/>
+                      <feDisplacementMap in="SourceGraphic" scale="0.35" xChannelSelector="R" yChannelSelector="G"/>
                     </filter>
                     <linearGradient id="doorway-sheen-fill" x1="0" y1="0" x2="1" y2="0.35">
                       <stop offset="0" stop-color="#9fdcff" stop-opacity="0"/>
-                      <stop offset="0.45" stop-color="#9fdcff" stop-opacity="0.16"/>
-                      <stop offset="0.55" stop-color="#c7a8ff" stop-opacity="0.2"/>
+                      <stop offset="0.45" stop-color="#9fdcff" stop-opacity="0.24"/>
+                      <stop offset="0.55" stop-color="#c7a8ff" stop-opacity="0.3"/>
                       <stop offset="1" stop-color="#9fdcff" stop-opacity="0"/>
                       <animateTransform attributeName="gradientTransform" type="translate"
                                         values="-1 0;1 0" dur="4.5s" repeatCount="indefinite"/>
@@ -544,8 +545,8 @@ const overlayHandlers = {
                     ov.className = 'walkin';
                     ov.innerHTML = `
                       <svg class="walkin-defs" width="0" height="0" aria-hidden="true">
-                        <filter id="walkin-membrane" x="-2%" y="-2%" width="104%" height="104%">
-                          <feTurbulence type="fractalNoise" baseFrequency="0.005 0.012" numOctaves="2" seed="7"/>
+                        <filter id="walkin-membrane" x="-2%" y="-2%" width="104%" height="104%" color-interpolation-filters="sRGB">
+                          <feTurbulence type="fractalNoise" baseFrequency="0.004 0.009" numOctaves="1" seed="7"/>
                           <feDisplacementMap in="SourceGraphic" scale="4" xChannelSelector="R" yChannelSelector="G"/>
                         </filter>
                       </svg>
