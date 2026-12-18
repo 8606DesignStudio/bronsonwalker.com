@@ -380,8 +380,7 @@ body {
 .walking > button { visibility: hidden; }
 .walk-rig {
   position: absolute;
-  inset: 0;
-  will-change: transform;
+  inset: 0; /* no will-change: the scene re-draws sharp at each size as it zooms */
 }
 .walk-arrive {
   position: absolute;
