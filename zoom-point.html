@@ -35,7 +35,7 @@
       <img src="assets/cockpitDoor.png" alt="">
       <svg viewBox="0 0 100 100" preserveAspectRatio="none">
         <defs><clipPath id="clip"><path d="M 37.5 50.5 C 37.5 35 44.5 24 51.73 24 C 59 24 65.96 35 65.96 50.5 L 65.96 82 L 62.5 88.5 L 40.96 88.5 L 37.5 82 Z"/></clipPath></defs>
-        <image href="assets/shop/walk-2-mid.jpg" x="0" y="0" width="100" height="100" preserveAspectRatio="none" clip-path="url(#clip)"/>
+        <image href="assets/shop/walk-1-far.jpg" x="0" y="0" width="100" height="100" preserveAspectRatio="none" clip-path="url(#clip)"/>
       </svg>
     </div>
     <div class="mark" id="now" title="current zoom point"></div>
@@ -49,7 +49,7 @@
   </div>
   <p id="hint">The blue cross is the point the site uses now. Copy your point and paste it to Claude.</p>
 <script>
-  const CURRENT = { x: 56.51, y: 31.57 };
+  const CURRENT = { x: 51.73, y: 52 };
   const frame = document.getElementById('frame'), scene = document.getElementById('scene');
   const now = document.getElementById('now'), pick = document.getElementById('pick');
   const readout = document.getElementById('readout'), copyBtn = document.getElementById('copy');

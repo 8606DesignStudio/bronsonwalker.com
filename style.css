@@ -374,64 +374,19 @@ body {
 .doorway-open .open-sign { display: none; }
 
 /* ── Walking into the workshop ──────────────────────────────────────────────
-   The whole scene (but its buttons) goes into .walk-rig, which zooms toward a
-   point at head height while script.js keeps the room behind the membrane
-   growing more slowly. At the membrane, .walk-arrive brings up the inside photo. */
+   The whole scene (but its buttons) goes into .walk-rig, which lunges toward the
+   doorway; .walk-canvas draws the zoom-blur streaks over it and the snap into the
+   room photo (script.js). */
 .walking > button { visibility: hidden; }
 .walk-rig {
   position: absolute;
-  inset: 0; /* no will-change: the scene re-draws sharp at each size as it zooms */
-}
-.walk-arrive {
-  position: absolute;
   inset: 0;
-  z-index: 45; /* over the scene's buttons */
-  overflow: hidden;
-  pointer-events: none;
 }
-.walk-arrive img {
+.walk-canvas {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  object-position: top;
-  opacity: 0;
-  transition: opacity 0.2s ease-out 0.12s;
-}
-.walk-arrive.crossing img { opacity: 1; }
-/* passing through the membrane: a soft blue-white flash that hides the change of photo */
-@keyframes walkFlash {
-  0%   { opacity: 0; }
-  35%  { opacity: 0.9; }
-  100% { opacity: 0; }
-}
-.walk-flash {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  opacity: 0;
+  z-index: 45; /* over the scene's buttons */
   pointer-events: none;
-  background: radial-gradient(ellipse at center, rgba(235, 245, 255, 0.95) 0%, rgba(170, 215, 255, 0.85) 55%, rgba(190, 165, 255, 0.75) 100%);
 }
-.walk-arrive.crossing .walk-flash { animation: walkFlash 0.55s ease-out forwards; }
-/* the membrane giving way: a ring that bursts outward */
-@keyframes membraneRipple {
-  0%   { opacity: 0.95; transform: translate(-50%, -50%) scale(0.15); }
-  100% { opacity: 0;    transform: translate(-50%, -50%) scale(4.5); }
-}
-.walkin-ripple {
-  position: absolute;
-  z-index: 2;
-  left: 56.5%;
-  top: 31.5%;
-  width: 40%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  opacity: 0;
-  pointer-events: none;
-  mix-blend-mode: screen;
-  transform: translate(-50%, -50%) scale(0.15);
-  background: radial-gradient(circle, transparent 52%, rgba(190, 230, 255, 0.85) 64%, rgba(215, 190, 255, 0.4) 69%, transparent 75%);
-}
-.walk-arrive.crossing .walkin-ripple { animation: membraneRipple 0.55s ease-out forwards; }
