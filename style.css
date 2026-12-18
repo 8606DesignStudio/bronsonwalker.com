@@ -379,7 +379,7 @@ body {
 .walkin {
   position: absolute;
   inset: 0;
-  z-index: 20;
+  z-index: 45; /* over the scene's buttons while walking in */
   overflow: hidden;
   background: #000;
 }
