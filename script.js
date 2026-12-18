@@ -478,7 +478,10 @@ const overlayHandlers = {
             let doorOpen = false, walking = false;
             if (doorway) {
                 const doorD = doorShape.getAttribute('d');
-                const fx = doorway.focus.x, fy = doorway.focus.y;   // head-height point, % of the frame
+                // head-height point the walk zooms into, % of the frame (?zoom=x,y tries another one)
+                const tryPoint = (new URLSearchParams(location.search).get('zoom') || '').split(',').map(Number);
+                const [fx, fy] = tryPoint.length === 2 && tryPoint.every(v => v > 0 && v < 100)
+                    ? tryPoint : [doorway.focus.x, doorway.focus.y];
                 doorwayLayer = document.createElementNS(NS, 'svg');
                 doorwayLayer.id = 'doorway';
                 doorwayLayer.setAttribute('viewBox', '0 0 100 100');
@@ -511,7 +514,6 @@ const overlayHandlers = {
                   <path class="doorway-hit" d="${doorD}" fill="transparent" role="button" tabindex="-1" aria-hidden="true"/>`;
                 // (the photo is 16:9 like the frame, so preserveAspectRatio none keeps it lined up)
                 doorwayHit = doorwayLayer.querySelector('.doorway-hit');
-                const room = doorwayLayer.querySelector('.doorway-room');
                 container.appendChild(doorwayLayer);
 
                 openSign = document.createElement('button');
@@ -537,10 +539,9 @@ const overlayHandlers = {
                     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); activate(); }
                 });
 
-                // Walk in: the whole scene comes toward you, zooming into a point at head
-                // height, with footsteps. The door frame is close, so it grows fast; the room
-                // is far, so it grows slowly (just enough to meet the inside photo). As the
-                // frame passes out of view you cross the membrane and arrive inside.
+                // Walk in: the whole scene, room photo and all, comes toward you as one,
+                // zooming into a point at head height, with footsteps. As the door frame
+                // passes out of view you cross the membrane in a flash and arrive inside.
                 function walkIn() {
                     walking = true;
                     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -562,18 +563,16 @@ const overlayHandlers = {
 
                     const arrive = document.createElement('div');
                     arrive.className = 'walk-arrive';
-                    arrive.innerHTML = '<div class="walkin-ripple"></div>';
+                    arrive.innerHTML = '<div class="walk-flash"></div><div class="walkin-ripple"></div>';
+                    Object.assign(arrive.querySelector('.walkin-ripple').style, { left: fx + '%', top: fy + '%' });
                     arrive.prepend(inside);
                     container.appendChild(arrive);
 
-                    const zoomRoom = r => room.setAttribute('transform',
-                        `translate(${fx} ${fy}) scale(${r}) translate(${-fx} ${-fy})`);
                     const finish = () => {
                         navigate(doorway.target);
                         requestAnimationFrame(() => {
                             moved.forEach(([el, mark]) => mark.replaceWith(el));
                             rig.remove(); arrive.remove();
-                            room.removeAttribute('transform');
                             container.classList.remove('walking');
                             walking = false;
                         });
@@ -583,27 +582,26 @@ const overlayHandlers = {
                         if (reduce) { playMembrane(); finish(); return; }
                         // Walking at a steady pace toward the door: the frame grows as 1/distance.
                         const WALK = 3200;                 // ms from first step to the membrane
-                        const END = 6;                     // how big the frame gets (well past the edges)
+                        // how big the scene gets: enough for every edge of the doorway to leave the view
+                        const need = (p, a, b) => Math.max(p / Math.max(p - a, 0.5), (100 - p) / Math.max(b - p, 0.5));
+                        const END = Math.min(8, Math.max(3, 1.1 * Math.max(need(fx, 37.5, 65.96), need(fy, 24, 88.5))));
                         const REACH = 1 - 1 / END;         // share of the distance covered by then
-                        const DEPTH = (1 - doorway.roomZoom / END) / (doorway.roomZoom - 1); // room depth past the door
                         const STEPS = [150, 950, 1750, 2550];
                         let stepped = 0, crossed = false, t0 = null;
                         const frame = now => {
                             if (t0 === null) t0 = now;
                             const t = Math.min(now - t0, WALK);
                             const d = 1 - REACH * t / WALK;              // distance left to the door
-                            const s = 1 / d;                              // door frame scale
-                            const r = (1 + DEPTH) / (d + DEPTH);          // room scale (ends at roomZoom)
+                            const s = 1 / d;                              // scene scale
                             const bob = Math.sin(t / 800 * Math.PI * 2) * 0.25;   // a little head bob, in % of height
                             rig.style.transform = `translateY(${bob}%) scale(${s})`;
-                            zoomRoom(r / s);
                             while (stepped < STEPS.length && t >= STEPS[stepped]) playFootstep(stepped++);
                             if (t < WALK) { requestAnimationFrame(frame); return; }
                             if (!crossed) {
                                 crossed = true;
                                 playMembrane();
                                 arrive.classList.add('crossing');
-                                setTimeout(finish, 450);
+                                setTimeout(finish, 600);
                             }
                         };
                         requestAnimationFrame(frame);

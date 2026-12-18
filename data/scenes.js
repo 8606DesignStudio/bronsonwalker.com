@@ -30,8 +30,7 @@ export const scenes = [
       target: 'workshop',
       photo: 'assets/shop/walk-2-mid.jpg',    // seen through the membrane
       inside: 'assets/shop/walk-3-close.jpg', // where you land
-      focus: { x: 56.51, y: 31.57 },          // head-height point the walk zooms into (% of frame)
-      roomZoom: 1.0915                        // how much the room grows to meet the inside photo
+      focus: { x: 56.51, y: 31.57 }           // head-height point the walk zooms into (% of frame); pick one with /zoom-point.html
     },
     buttons: [
       { type: 'nav',    label: 'Turn Around', className: 'turn-around-btn', target: 'cockpit' },
