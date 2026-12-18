@@ -166,6 +166,7 @@ function preloadNeighbors(sceneId) {
     (scene.buttons || [])
         .filter(b => b.target && !builtContainers[b.target])
         .forEach(b => setTimeout(() => buildScene(b.target), 50));
+    if (scene.doorway && !builtContainers[scene.doorway.target]) setTimeout(() => buildScene(scene.doorway.target), 50);
 }
 
 function evictDistantScenes(currentId) {
@@ -174,6 +175,7 @@ function evictDistantScenes(currentId) {
     const scene = sceneMap[currentId];
     if (scene) {
         (scene.buttons || []).filter(b => b.target).forEach(b => keep.add(b.target));
+        if (scene.doorway) keep.add(scene.doorway.target); // the room you get pulled into stays ready
     }
     Object.keys(builtContainers).forEach(id => {
         if (!keep.has(id)) {
@@ -547,7 +549,11 @@ const overlayHandlers = {
                     walking = true;
                     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
                     const load = src => { const im = new Image(); im.src = src; return im.decode().catch(() => {}).then(() => im); };
-                    Promise.all([load(scene.image), load(doorway.photo), load(doorway.inside)]).then(([bg, far, room]) => {
+                    // the room scene's own photo must be decoded before we switch to it, or it flashes black
+                    buildScene(doorway.target);
+                    const roomImg = builtContainers[doorway.target]?.querySelector('.cockpit-img');
+                    const roomReady = roomImg ? roomImg.decode().catch(() => {}) : Promise.resolve();
+                    Promise.all([load(scene.image), load(doorway.photo), load(doorway.inside), roomReady]).then(([bg, far, room]) => {
                         if (reduce) { playMembrane(); navigate(doorway.target); walking = false; return; }
 
                         // everything but the buttons zooms together
@@ -674,7 +680,7 @@ const overlayHandlers = {
                 container.classList.toggle('doorway-floor', here);
                 if (here) { // warm up the shop and the walk photos so stepping in is instant
                     buildScene(doorway.target);
-                    new Image().src = doorway.inside;
+                    builtContainers[doorway.target]?.querySelector('.cockpit-img')?.decode().catch(() => {});
                 }
                 if (!here && doorOpen) { doorOpen = false; container.classList.remove('doorway-open'); }
                 doorwayHit.setAttribute('aria-label', doorOpen ? 'Step into the workshop' : 'Open the workshop door');

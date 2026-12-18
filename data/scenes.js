@@ -22,9 +22,9 @@ export const scenes = [
       { image: 'assets/door-workshop-label.png', alt: 'Workshop', left: 39.71, top: 45.72, width: 23.44, showOnFloor: 1, under: true }
     ],
     // Floor 1: the door opens onto the shop. Click the door (or its Open sign) and the door
-    // disappears, showing the first walk photo through a shimmering membrane in the doorway.
-    // Click the doorway to walk in: the frame opens out, the photos zoom and blend from far
-    // to close, and you pass through the membrane into the workshop.
+    // disappears, showing the far photo through a shimmering membrane in the doorway.
+    // Click the doorway and you're pulled in: a half-second zoom blur with streaks, a bloop
+    // at the membrane, and the streaks snap back into the workshop photo.
     doorway: {
       floor: 1,
       target: 'workshop',
