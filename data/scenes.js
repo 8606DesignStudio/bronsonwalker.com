@@ -28,14 +28,10 @@ export const scenes = [
     doorway: {
       floor: 1,
       target: 'workshop',
-      // three photos from the same spot, stepping closer: far (seen through the door), middle, inside
-      walk: ['assets/shop/walk-1-far.jpg', 'assets/shop/walk-2-mid.jpg', 'assets/shop/walk-3-close.jpg'],
-      // how each photo lines up with the next (measured from the photos, in 1920x1080 pixels):
-      // zoom by `scale`, turned by `deg`, about the point (cx, cy) that stays put
-      steps: [
-        { scale: 1.1917, deg: 0.459, cx: 1080, cy: 537 },
-        { scale: 1.0915, deg: 0.756, cx: 1085, cy: 341 }
-      ]
+      photo: 'assets/shop/walk-2-mid.jpg',    // seen through the membrane
+      inside: 'assets/shop/walk-3-close.jpg', // where you land
+      focus: { x: 56.51, y: 31.57 },          // head-height point the walk zooms into (% of frame)
+      roomZoom: 1.0915                        // how much the room grows to meet the inside photo
     },
     buttons: [
       { type: 'nav',    label: 'Turn Around', className: 'turn-around-btn', target: 'cockpit' },

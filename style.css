@@ -374,52 +374,33 @@ body {
 .doorway-open .open-sign { display: none; }
 
 /* ── Walking into the workshop ──────────────────────────────────────────────
-   A full-frame layer that starts clipped to the doorway and opens out, with the
-   three walk photos zooming and blending inside it (positions set in script.js). */
-.walkin {
+   The whole scene (but its buttons) goes into .walk-rig, which zooms toward a
+   point at head height while script.js keeps the room behind the membrane
+   growing more slowly. At the membrane, .walk-arrive brings up the inside photo. */
+.walking > button { visibility: hidden; }
+.walk-rig {
   position: absolute;
   inset: 0;
-  z-index: 45; /* over the scene's buttons while walking in */
+  will-change: transform;
+}
+.walk-arrive {
+  position: absolute;
+  inset: 0;
+  z-index: 45; /* over the scene's buttons */
   overflow: hidden;
-  background: #000;
+  pointer-events: none;
 }
-.walkin-defs { position: absolute; width: 0; height: 0; }
-.walkin-stage {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 1920px;
-  height: 1080px;
-  transform-origin: 0 0;
-  filter: url(#walkin-membrane);
-}
-.walkin-photo {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 1920px;
-  height: 1080px;
-  max-width: none;
-  transform-origin: 0 0;
-  will-change: transform, opacity;
-}
-/* the membrane's sheen: a faint blue-violet film that drifts and brightens as you near it */
-@keyframes membraneDrift {
-  from { background-position: 0 0, 120% 0; }
-  to   { background-position: 0 0, -120% 0; }
-}
-.walkin-sheen {
+.walk-arrive img {
   position: absolute;
   inset: 0;
-  pointer-events: none;
-  mix-blend-mode: screen;
-  opacity: 0.25;
-  background:
-    radial-gradient(ellipse at 56% 38%, rgba(160, 215, 255, 0) 35%, rgba(150, 205, 255, 0.28) 78%, rgba(195, 165, 255, 0.42) 100%),
-    linear-gradient(110deg, transparent 35%, rgba(170, 225, 255, 0.22) 47%, rgba(200, 170, 255, 0.18) 53%, transparent 65%);
-  background-size: 100% 100%, 260% 100%;
-  animation: membraneDrift 2.6s linear infinite;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+  opacity: 0;
+  transition: opacity 0.28s ease-out;
 }
+.walk-arrive.crossing img { opacity: 1; }
 /* the membrane giving way: a ring that bursts outward */
 @keyframes membraneRipple {
   0%   { opacity: 0.95; transform: translate(-50%, -50%) scale(0.15); }
@@ -428,7 +409,7 @@ body {
 .walkin-ripple {
   position: absolute;
   left: 56.5%;
-  top: 38%;
+  top: 31.5%;
   width: 40%;
   aspect-ratio: 1;
   border-radius: 50%;
@@ -438,7 +419,4 @@ body {
   transform: translate(-50%, -50%) scale(0.15);
   background: radial-gradient(circle, transparent 52%, rgba(190, 230, 255, 0.85) 64%, rgba(215, 190, 255, 0.4) 69%, transparent 75%);
 }
-.walkin-ripple.go { animation: membraneRipple 0.55s ease-out forwards; }
-@media (prefers-reduced-motion: reduce) {
-  .walkin-sheen { animation: none; }
-}
+.walk-arrive.crossing .walkin-ripple { animation: membraneRipple 0.55s ease-out forwards; }
