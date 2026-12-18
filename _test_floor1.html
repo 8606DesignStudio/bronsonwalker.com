@@ -26,7 +26,7 @@ window.addEventListener('load', () => setTimeout(async () => {
   const ov = document.querySelector('.fs-overlay'); if (ov) ov.style.display = 'none';
   const log = [];
   const door = document.querySelector('[data-scene="door"]');
-  const hit = door.querySelector('#door-arch rect');
+  const hit = door.querySelector('#door-arch > rect');
   const r = hit.getBoundingClientRect();
   const floorY = f => r.top + r.height * (1 - f / 13);
   if (step >= 1) {
