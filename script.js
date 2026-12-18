@@ -470,38 +470,43 @@ const overlayHandlers = {
             }
 
             // ── Doorway (floor 1 → shop) ──────────────────────────────────────
-            // The shop photo is full-frame like the ship image, clipped to the door
-            // shape, so opening the door shows only the part behind the doorway.
+            // The first walk photo is full-frame like the ship image, clipped to the
+            // door shape, so opening the door shows only the part behind the doorway,
+            // seen through a faint shimmering membrane. Clicking the doorway walks in.
             const doorway = scene.doorway;
-            let doorwayLayer = null, doorwayImg = null, doorwayHit = null, openSign = null;
-            let doorOpen = false;
+            let doorwayLayer = null, doorwayHit = null, openSign = null;
+            let doorOpen = false, walking = false;
             if (doorway) {
+                const doorD = doorShape.getAttribute('d');
                 doorwayLayer = document.createElementNS(NS, 'svg');
                 doorwayLayer.id = 'doorway';
                 doorwayLayer.setAttribute('viewBox', '0 0 100 100');
                 doorwayLayer.setAttribute('preserveAspectRatio', 'none');
-                const clip = document.createElementNS(NS, 'clipPath');
-                clip.id = 'doorway-clip';
-                const clipShape = document.createElementNS(NS, 'path');
-                clipShape.setAttribute('d', doorShape.getAttribute('d'));
-                clip.appendChild(clipShape);
-                doorwayLayer.appendChild(clip);
-                doorwayImg = document.createElementNS(NS, 'image');
-                doorwayImg.setAttribute('href', doorway.photo);
-                doorwayImg.setAttribute('x', '0'); doorwayImg.setAttribute('y', '0');
-                doorwayImg.setAttribute('width', '100'); doorwayImg.setAttribute('height', '100');
-                doorwayImg.setAttribute('preserveAspectRatio', 'none'); // photo is 16:9 like the frame
-                doorwayImg.setAttribute('clip-path', 'url(#doorway-clip)');
-                doorwayImg.setAttribute('class', 'doorway-photo');
-                doorwayLayer.appendChild(doorwayImg);
-                doorwayHit = document.createElementNS(NS, 'path');
-                doorwayHit.setAttribute('d', doorShape.getAttribute('d'));
-                doorwayHit.setAttribute('fill', 'transparent');
-                doorwayHit.setAttribute('class', 'doorway-hit');
-                doorwayHit.setAttribute('role', 'button');
-                doorwayHit.setAttribute('tabindex', '-1');
-                doorwayHit.setAttribute('aria-hidden', 'true');
-                doorwayLayer.appendChild(doorwayHit);
+                doorwayLayer.innerHTML = `
+                  <defs>
+                    <clipPath id="doorway-clip"><path d="${doorD}"/></clipPath>
+                    <filter id="doorway-shimmer" filterUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+                      <feTurbulence type="fractalNoise" baseFrequency="0.09 0.22" numOctaves="2" seed="3">
+                        <animate attributeName="baseFrequency" dur="5s" repeatCount="indefinite"
+                                 values="0.09 0.22;0.11 0.27;0.09 0.22"/>
+                      </feTurbulence>
+                      <feDisplacementMap in="SourceGraphic" scale="0.7" xChannelSelector="R" yChannelSelector="G"/>
+                    </filter>
+                    <linearGradient id="doorway-sheen-fill" x1="0" y1="0" x2="1" y2="0.35">
+                      <stop offset="0" stop-color="#9fdcff" stop-opacity="0"/>
+                      <stop offset="0.45" stop-color="#9fdcff" stop-opacity="0.16"/>
+                      <stop offset="0.55" stop-color="#c7a8ff" stop-opacity="0.2"/>
+                      <stop offset="1" stop-color="#9fdcff" stop-opacity="0"/>
+                      <animateTransform attributeName="gradientTransform" type="translate"
+                                        values="-1 0;1 0" dur="4.5s" repeatCount="indefinite"/>
+                    </linearGradient>
+                  </defs>
+                  <image class="doorway-photo" href="${doorway.walk[0]}" x="0" y="0" width="100" height="100"
+                         preserveAspectRatio="none" clip-path="url(#doorway-clip)" filter="url(#doorway-shimmer)"/>
+                  <path class="doorway-sheen" d="${doorD}" fill="url(#doorway-sheen-fill)"/>
+                  <path class="doorway-hit" d="${doorD}" fill="transparent" role="button" tabindex="-1" aria-hidden="true"/>`;
+                // (the photo is 16:9 like the frame, so preserveAspectRatio none keeps it lined up)
+                doorwayHit = doorwayLayer.querySelector('.doorway-hit');
                 container.appendChild(doorwayLayer);
 
                 openSign = document.createElement('button');
@@ -514,17 +519,109 @@ const overlayHandlers = {
                     doorOpen = true;
                     container.classList.add('doorway-open');
                     doorwayHit.setAttribute('aria-label', 'Step into the workshop');
+                    playDoorFizz();
                 };
                 const activate = () => {
-                    if (winVal !== doorway.floor) return;
+                    if (winVal !== doorway.floor || walking) return;
                     if (!doorOpen) openDoor();
-                    else navigate(doorway.target);
+                    else walkIn();
                 };
                 openSign.addEventListener('click', e => { e.preventDefault(); activate(); });
                 doorwayHit.addEventListener('click', activate);
                 doorwayHit.addEventListener('keydown', e => {
                     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); activate(); }
                 });
+
+                // Walk in: the doorway opens out to fill the frame while the three photos
+                // zoom and blend far → middle → close, lined up by doorway.steps so the back
+                // wall stays put and it reads as walking. Near the end you press into the
+                // membrane, it gives, and you're inside.
+                function walkIn() {
+                    walking = true;
+                    const W = 1920, H = 1080;
+                    const box = container.getBoundingClientRect();
+                    const ov = document.createElement('div');
+                    ov.className = 'walkin';
+                    ov.innerHTML = `
+                      <svg class="walkin-defs" width="0" height="0" aria-hidden="true">
+                        <filter id="walkin-membrane" x="-2%" y="-2%" width="104%" height="104%">
+                          <feTurbulence type="fractalNoise" baseFrequency="0.005 0.012" numOctaves="2" seed="7"/>
+                          <feDisplacementMap in="SourceGraphic" scale="4" xChannelSelector="R" yChannelSelector="G"/>
+                        </filter>
+                      </svg>
+                      <div class="walkin-stage"></div>
+                      <div class="walkin-sheen"></div>
+                      <div class="walkin-ripple"></div>`;
+                    const stage = ov.querySelector('.walkin-stage');
+                    const disp = ov.querySelector('feDisplacementMap');
+                    const sheen = ov.querySelector('.walkin-sheen');
+                    const ripple = ov.querySelector('.walkin-ripple');
+                    stage.style.transform = `scale(${box.width / W})`;
+                    const imgs = doorway.walk.map(src => {
+                        const img = new Image();
+                        img.src = src; img.alt = ''; img.className = 'walkin-photo';
+                        stage.appendChild(img);
+                        return img;
+                    });
+
+                    // the door outline, grown by f about its middle, in this frame's pixels
+                    const clipAt = f => doorD.replace(/(-?[\d.]+) (-?[\d.]+)/g, (_, x, y) =>
+                        `${((51.73 + (x - 51.73) * f) * box.width / 100).toFixed(1)} ${((56.25 + (y - 56.25) * f) * box.height / 100).toFixed(1)}`);
+                    ov.style.clipPath = `path('${clipAt(1)}')`;
+                    container.appendChild(ov);
+
+                    // a fraction a of one step: zoom by scale^a and turn by deg*a about (cx, cy)
+                    const T = (st, a) => `translate(${st.cx}px,${st.cy}px) rotate(${st.deg * a}deg) ` +
+                                         `scale(${Math.pow(st.scale, a)}) translate(${-st.cx}px,${-st.cy}px)`;
+                    const [s1, s2] = doorway.steps;
+                    const place = p => {   // p: 0 = standing at the far photo, 1 = middle, 2 = inside
+                        const tr = p <= 1
+                            ? [T(s1, p), T(s1, p - 1), T(s1, p - 1) + ' ' + T(s2, -1)]
+                            : [T(s2, p - 1) + ' ' + T(s1, 1), T(s2, p - 1), T(s2, p - 2)];
+                        const op = [p < 1.05 ? 1 : 0, clamp01((p - 0.55) / 0.45), clamp01((p - 1.84) / 0.14)];
+                        imgs.forEach((img, i) => { img.style.transform = tr[i]; img.style.opacity = op[i]; });
+                    };
+                    place(0);
+
+                    const finish = () => {
+                        navigate(doorway.target);
+                        requestAnimationFrame(() => { ov.remove(); walking = false; });
+                    };
+                    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                    Promise.all(imgs.map(i => i.decode().catch(() => {}))).then(() => {
+                        if (reduce) { playMembrane(); finish(); return; }
+                        playApproachHum(2.35);
+                        const PUSH = 1900, GIVE = 2250, IN = 2650;
+                        let passed = false, t0 = null;
+                        const frame = now => {
+                            if (t0 === null) t0 = now;
+                            const t = now - t0;
+                            // the doorway opens out to the whole frame
+                            if (t < 900) ov.style.clipPath = `path('${clipAt(1 + 5 * Math.pow(t / 900, 3))}')`;
+                            else ov.style.clipPath = 'none';
+                            // walk forward, lean into the membrane, then push through
+                            let p, wobble, glow;
+                            if (t < PUSH) {
+                                p = 1.78 * (0.5 - 0.5 * Math.cos(Math.PI * t / PUSH));
+                                wobble = 4 + 12 * Math.pow(t / GIVE, 2); glow = 0.25 + 0.35 * t / GIVE;
+                            } else if (t < GIVE) {
+                                p = 1.78 + 0.04 * Math.sin((t - PUSH) / (GIVE - PUSH) * Math.PI / 2);
+                                wobble = 4 + 12 * Math.pow(t / GIVE, 2); glow = 0.25 + 0.35 * t / GIVE;
+                            } else {
+                                const u = clamp01((t - GIVE) / (IN - GIVE));
+                                p = 1.82 + 0.18 * (1 - Math.pow(1 - u, 3));
+                                wobble = 34 * Math.pow(1 - u, 2); glow = 0.9 * (1 - u);
+                                if (!passed) { passed = true; ripple.classList.add('go'); playMembrane(); }
+                            }
+                            place(p);
+                            disp.setAttribute('scale', wobble.toFixed(1));
+                            sheen.style.opacity = glow.toFixed(2);
+                            if (t < IN) requestAnimationFrame(frame);
+                            else { stage.style.filter = 'none'; setTimeout(finish, 120); }
+                        };
+                        requestAnimationFrame(frame);
+                    });
+                }
             }
 
             function applyFloor(val) {
@@ -533,7 +630,10 @@ const overlayHandlers = {
                 if (!doorway) return;
                 const here = val === doorway.floor;
                 container.classList.toggle('doorway-floor', here);
-                if (here) buildScene(doorway.target); // warm up the shop so stepping in is instant
+                if (here) { // warm up the shop and the walk photos so stepping in is instant
+                    buildScene(doorway.target);
+                    doorway.walk.forEach(src => { new Image().src = src; });
+                }
                 if (!here && doorOpen) { doorOpen = false; container.classList.remove('doorway-open'); }
                 doorwayHit.setAttribute('aria-label', doorOpen ? 'Step into the workshop' : 'Open the workshop door');
                 doorwayHit.setAttribute('tabindex', here ? '0' : '-1');
@@ -565,6 +665,79 @@ const overlayHandlers = {
     }
 
 };
+
+// ── Workshop walk-in sounds (made in code, no sound files) ───────────────────
+const clamp01 = v => Math.min(1, Math.max(0, v));
+function walkAudio() {
+    if (!_tickCtx) _tickCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (_tickCtx.state === 'suspended') _tickCtx.resume();
+    return _tickCtx;
+}
+function noiseSource(ctx, secs) {
+    const buf = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * secs), ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    return src;
+}
+// The door dissolves: a fluttering fizz that rises, with a falling sparkle.
+function playDoorFizz() {
+    try {
+        const ctx = walkAudio(), t = ctx.currentTime, out = getDoorCompressor();
+        const n = noiseSource(ctx, 0.9), bp = ctx.createBiquadFilter(), g = ctx.createGain(), flutter = ctx.createGain();
+        bp.type = 'bandpass'; bp.Q.value = 3;
+        bp.frequency.setValueAtTime(1400, t); bp.frequency.exponentialRampToValueAtTime(6500, t + 0.75);
+        g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.09, t + 0.06);
+        g.gain.exponentialRampToValueAtTime(0.0005, t + 0.85);
+        const lfo = ctx.createOscillator(), lfoAmt = ctx.createGain();
+        lfo.frequency.value = 26; lfoAmt.gain.value = 0.5; flutter.gain.value = 0.5;
+        lfo.connect(lfoAmt); lfoAmt.connect(flutter.gain);
+        n.connect(bp); bp.connect(flutter); flutter.connect(g); g.connect(out);
+        const s = ctx.createOscillator(), sg = ctx.createGain();
+        s.type = 'triangle';
+        s.frequency.setValueAtTime(2600, t); s.frequency.exponentialRampToValueAtTime(700, t + 0.6);
+        sg.gain.setValueAtTime(0.0001, t); sg.gain.linearRampToValueAtTime(0.018, t + 0.03);
+        sg.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
+        s.connect(sg); sg.connect(out);
+        n.start(t); n.stop(t + 0.9); lfo.start(t); lfo.stop(t + 0.9); s.start(t); s.stop(t + 0.62);
+    } catch (e) {}
+}
+// Walking up to the membrane: a low hum that builds.
+function playApproachHum(secs) {
+    try {
+        const ctx = walkAudio(), t = ctx.currentTime, out = getDoorCompressor();
+        const lp = ctx.createBiquadFilter(), g = ctx.createGain();
+        lp.type = 'lowpass'; lp.frequency.setValueAtTime(220, t); lp.frequency.linearRampToValueAtTime(700, t + secs);
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.11, t + secs * 0.95);
+        g.gain.linearRampToValueAtTime(0.0001, t + secs + 0.12);
+        lp.connect(g); g.connect(out);
+        [55, 82.4, 110.6].forEach((f, i) => {
+            const o = ctx.createOscillator();
+            o.type = i === 2 ? 'triangle' : 'sine';
+            o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 1.12, t + secs);
+            o.connect(lp); o.start(t); o.stop(t + secs + 0.15);
+        });
+    } catch (e) {}
+}
+// Through the membrane: a soft whoosh and a bloop.
+function playMembrane() {
+    try {
+        const ctx = walkAudio(), t = ctx.currentTime, out = getDoorCompressor();
+        const n = noiseSource(ctx, 0.6), bp = ctx.createBiquadFilter(), g = ctx.createGain();
+        bp.type = 'bandpass'; bp.Q.value = 1.2;
+        bp.frequency.setValueAtTime(2800, t); bp.frequency.exponentialRampToValueAtTime(260, t + 0.5);
+        g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.13, t + 0.05);
+        g.gain.exponentialRampToValueAtTime(0.0005, t + 0.55);
+        n.connect(bp); bp.connect(g); g.connect(out); n.start(t); n.stop(t + 0.6);
+        const o = ctx.createOscillator(), og = ctx.createGain();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(560, t + 0.04); o.frequency.exponentialRampToValueAtTime(80, t + 0.38);
+        og.gain.setValueAtTime(0.0001, t + 0.04); og.gain.linearRampToValueAtTime(0.16, t + 0.07);
+        og.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+        o.connect(og); og.connect(out); o.start(t + 0.04); o.stop(t + 0.47);
+    } catch (e) {}
+}
 
 // ── Audio system (wired once to persistent buttons) ───────────────────────────
 function initAudio() {

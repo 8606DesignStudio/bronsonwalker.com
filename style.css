@@ -326,13 +326,17 @@ body {
   z-index: 12;
   pointer-events: none;
 }
-#doorway .doorway-photo {
+#doorway .doorway-photo,
+#doorway .doorway-sheen {
   opacity: 0;
-  transition: opacity 0.35s ease-out;
+  transition: opacity 0.6s ease-out;
 }
+#doorway .doorway-sheen { mix-blend-mode: screen; pointer-events: none; }
 #doorway .doorway-hit { pointer-events: none; outline: none; }
 .doorway-floor #doorway .doorway-hit { pointer-events: all; cursor: pointer; }
-.doorway-open #doorway .doorway-photo { opacity: 1; }
+.doorway-open #doorway .doorway-photo,
+.doorway-open #doorway .doorway-sheen { opacity: 1; }
+#door-shape { transition: opacity 0.5s ease-in; }
 .doorway-open #door-shape { opacity: 0; }
 
 @keyframes openSignPulse {
@@ -368,3 +372,73 @@ body {
 }
 .doorway-floor .open-sign { display: block; }
 .doorway-open .open-sign { display: none; }
+
+/* ── Walking into the workshop ──────────────────────────────────────────────
+   A full-frame layer that starts clipped to the doorway and opens out, with the
+   three walk photos zooming and blending inside it (positions set in script.js). */
+.walkin {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  overflow: hidden;
+  background: #000;
+}
+.walkin-defs { position: absolute; width: 0; height: 0; }
+.walkin-stage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1920px;
+  height: 1080px;
+  transform-origin: 0 0;
+  filter: url(#walkin-membrane);
+}
+.walkin-photo {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1920px;
+  height: 1080px;
+  max-width: none;
+  transform-origin: 0 0;
+  will-change: transform, opacity;
+}
+/* the membrane's sheen: a faint blue-violet film that drifts and brightens as you near it */
+@keyframes membraneDrift {
+  from { background-position: 0 0, 120% 0; }
+  to   { background-position: 0 0, -120% 0; }
+}
+.walkin-sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  opacity: 0.25;
+  background:
+    radial-gradient(ellipse at 56% 38%, rgba(160, 215, 255, 0) 35%, rgba(150, 205, 255, 0.28) 78%, rgba(195, 165, 255, 0.42) 100%),
+    linear-gradient(110deg, transparent 35%, rgba(170, 225, 255, 0.22) 47%, rgba(200, 170, 255, 0.18) 53%, transparent 65%);
+  background-size: 100% 100%, 260% 100%;
+  animation: membraneDrift 2.6s linear infinite;
+}
+/* the membrane giving way: a ring that bursts outward */
+@keyframes membraneRipple {
+  0%   { opacity: 0.95; transform: translate(-50%, -50%) scale(0.15); }
+  100% { opacity: 0;    transform: translate(-50%, -50%) scale(4.5); }
+}
+.walkin-ripple {
+  position: absolute;
+  left: 56.5%;
+  top: 38%;
+  width: 40%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  transform: translate(-50%, -50%) scale(0.15);
+  background: radial-gradient(circle, transparent 52%, rgba(190, 230, 255, 0.85) 64%, rgba(215, 190, 255, 0.4) 69%, transparent 75%);
+}
+.walkin-ripple.go { animation: membraneRipple 0.55s ease-out forwards; }
+@media (prefers-reduced-motion: reduce) {
+  .walkin-sheen { animation: none; }
+}

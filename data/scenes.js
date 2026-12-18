@@ -22,8 +22,21 @@ export const scenes = [
       { image: 'assets/door-workshop-label.png', alt: 'Workshop', left: 39.71, top: 45.72, width: 23.44, showOnFloor: 1, under: true }
     ],
     // Floor 1: the door opens onto the shop. Click the door (or its Open sign) and the door
-    // disappears, showing the shop photo through the doorway; click the doorway to step in.
-    doorway: { floor: 1, photo: 'assets/shop/floor1-workshop.jpg', target: 'workshop' },
+    // disappears, showing the first walk photo through a shimmering membrane in the doorway.
+    // Click the doorway to walk in: the frame opens out, the photos zoom and blend from far
+    // to close, and you pass through the membrane into the workshop.
+    doorway: {
+      floor: 1,
+      target: 'workshop',
+      // three photos from the same spot, stepping closer: far (seen through the door), middle, inside
+      walk: ['assets/shop/walk-1-far.jpg', 'assets/shop/walk-2-mid.jpg', 'assets/shop/walk-3-close.jpg'],
+      // how each photo lines up with the next (measured from the photos, in 1920x1080 pixels):
+      // zoom by `scale`, turned by `deg`, about the point (cx, cy) that stays put
+      steps: [
+        { scale: 1.1917, deg: 0.459, cx: 1080, cy: 537 },
+        { scale: 1.0915, deg: 0.756, cx: 1085, cy: 341 }
+      ]
+    },
     buttons: [
       { type: 'nav',    label: 'Turn Around', className: 'turn-around-btn', target: 'cockpit' },
       { type: 'action', label: 'Linktree',    className: 'bonsai-btn',      action: 'go-linktree', target: 'linktree' }
@@ -40,7 +53,7 @@ export const scenes = [
   },
   {
     id: 'workshop',
-    image: 'assets/shop/floor1-workshop.jpg',
+    image: 'assets/shop/walk-3-close.jpg',
     imageAlt: 'The workshop',
     buttons: [
       { type: 'nav', label: 'Back', className: 'turn-around-btn', target: 'door' }
