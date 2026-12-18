@@ -127,8 +127,10 @@ function buildScene(sceneId) {
         const img = document.createElement('img');
         img.src = p.image;
         img.alt = p.alt;
-        img.className = 'scene-prop';
+        img.className = 'scene-prop' + (p.under ? ' under' : '');
         Object.assign(img.style, { left: p.left + '%', top: p.top + '%', width: p.width + '%' });
+        if (p.showOnFloor !== undefined) { img.dataset.showFloor = p.showOnFloor; img.hidden = true; }
+        if (p.hideOnFloor !== undefined) img.dataset.hideFloor = p.hideOnFloor;
         container.appendChild(img);
     });
 
@@ -467,7 +469,79 @@ const overlayHandlers = {
                 applyVal(winVal);
             }
 
+            // ── Doorway (floor 1 → shop) ──────────────────────────────────────
+            // The shop photo is full-frame like the ship image, clipped to the door
+            // shape, so opening the door shows only the part behind the doorway.
+            const doorway = scene.doorway;
+            let doorwayLayer = null, doorwayImg = null, doorwayHit = null, openSign = null;
+            let doorOpen = false;
+            if (doorway) {
+                doorwayLayer = document.createElementNS(NS, 'svg');
+                doorwayLayer.id = 'doorway';
+                doorwayLayer.setAttribute('viewBox', '0 0 100 100');
+                doorwayLayer.setAttribute('preserveAspectRatio', 'none');
+                const clip = document.createElementNS(NS, 'clipPath');
+                clip.id = 'doorway-clip';
+                const clipShape = document.createElementNS(NS, 'path');
+                clipShape.setAttribute('d', doorShape.getAttribute('d'));
+                clip.appendChild(clipShape);
+                doorwayLayer.appendChild(clip);
+                doorwayImg = document.createElementNS(NS, 'image');
+                doorwayImg.setAttribute('href', doorway.photo);
+                doorwayImg.setAttribute('x', '0'); doorwayImg.setAttribute('y', '0');
+                doorwayImg.setAttribute('width', '100'); doorwayImg.setAttribute('height', '100');
+                doorwayImg.setAttribute('preserveAspectRatio', 'none'); // photo is 16:9 like the frame
+                doorwayImg.setAttribute('clip-path', 'url(#doorway-clip)');
+                doorwayImg.setAttribute('class', 'doorway-photo');
+                doorwayLayer.appendChild(doorwayImg);
+                doorwayHit = document.createElementNS(NS, 'path');
+                doorwayHit.setAttribute('d', doorShape.getAttribute('d'));
+                doorwayHit.setAttribute('fill', 'transparent');
+                doorwayHit.setAttribute('class', 'doorway-hit');
+                doorwayHit.setAttribute('role', 'button');
+                doorwayHit.setAttribute('tabindex', '-1');
+                doorwayHit.setAttribute('aria-hidden', 'true');
+                doorwayLayer.appendChild(doorwayHit);
+                container.appendChild(doorwayLayer);
+
+                openSign = document.createElement('button');
+                openSign.className = 'open-sign';
+                openSign.textContent = 'OPEN';
+                openSign.setAttribute('aria-label', 'Open the workshop door');
+                container.appendChild(openSign);
+
+                const openDoor = () => {
+                    doorOpen = true;
+                    container.classList.add('doorway-open');
+                    doorwayHit.setAttribute('aria-label', 'Step into the workshop');
+                };
+                const activate = () => {
+                    if (winVal !== doorway.floor) return;
+                    if (!doorOpen) openDoor();
+                    else navigate(doorway.target);
+                };
+                openSign.addEventListener('click', e => { e.preventDefault(); activate(); });
+                doorwayHit.addEventListener('click', activate);
+                doorwayHit.addEventListener('keydown', e => {
+                    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); activate(); }
+                });
+            }
+
+            function applyFloor(val) {
+                container.querySelectorAll('[data-show-floor]').forEach(el => { el.hidden = Number(el.dataset.showFloor) !== val; });
+                container.querySelectorAll('[data-hide-floor]').forEach(el => { el.hidden = Number(el.dataset.hideFloor) === val; });
+                if (!doorway) return;
+                const here = val === doorway.floor;
+                container.classList.toggle('doorway-floor', here);
+                if (here) buildScene(doorway.target); // warm up the shop so stepping in is instant
+                if (!here && doorOpen) { doorOpen = false; container.classList.remove('doorway-open'); }
+                doorwayHit.setAttribute('aria-label', doorOpen ? 'Step into the workshop' : 'Open the workshop door');
+                doorwayHit.setAttribute('tabindex', here ? '0' : '-1');
+                doorwayHit.setAttribute('aria-hidden', here ? 'false' : 'true');
+            }
+
             function applyVal(val) {
+                applyFloor(val);
                 archNumber.textContent = String(val).padStart(2, '0');
                 const hue = Math.round(val / 99 * 360);
                 doorShape.setAttribute('fill', `hsla(${hue},90%,55%,0.35)`);
