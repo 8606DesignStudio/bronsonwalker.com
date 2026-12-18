@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Doris</title>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital@1&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="tree/hud.css">
+</head>
+<body>
+    <!-- Door scene is static HTML — shows instantly before JS runs -->
+    <div class="cockpit-bg" data-scene="door">
+        <img src="assets/cockpitDoor.png" alt="Cockpit Door" class="cockpit-img">
+        <!-- JS mounts overlay and buttons here after load -->
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/howler@2.2.4/dist/howler.min.js"></script>
+    <script type="module" src="script.js"></script>
+<script>
+const SLOW = Number(new URLSearchParams(location.search).get('slow') || 1);
+{ const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = cb => raf(t => cb(t / SLOW)); }
+// TEMP test page (branch only): drives the real handlers with synthetic events.
+window.addEventListener('load', () => setTimeout(async () => {
+  const step = Number(new URLSearchParams(location.search).get('step') || 0);
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const ov = document.querySelector('.fs-overlay'); if (ov) ov.style.display = 'none';
+  const log = [];
+  const door = document.querySelector('[data-scene="door"]');
+  const hit = door.querySelector('#door-arch > rect');
+  const r = hit.getBoundingClientRect();
+  const floorY = f => r.top + r.height * (1 - f / 13);
+  if (step >= 1) {
+    hit.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, clientX: r.left + 5, clientY: floorY(1) }));
+    document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+    await wait(300);
+    log.push('number=' + door.querySelector('#arch-number').textContent);
+  }
+  if (step >= 2) { door.querySelector('.open-sign').click(); await wait(600); }
+  if (step >= 3) { door.querySelector('.doorway-hit').dispatchEvent(new MouseEvent('click', { bubbles: true })); await wait(100); }
+  if (step >= 4 && false) { document.querySelector('[data-scene="workshop"] .turn-around-btn').click(); await wait(400); }
+  if (step >= 5 && false) {
+    hit.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, clientX: r.left + 5, clientY: floorY(2) }));
+    document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })); await wait(300);
+  }
+  const vis = sel => { const e = document.querySelector(sel); return e ? getComputedStyle(e).display + '/' + (e.hidden ? 'hidden' : 'shown') : 'none'; };
+  log.push('scene=' + [...document.querySelectorAll('.cockpit-bg')].filter(c => c.style.display !== 'none').map(c => c.dataset.scene).join(','));
+  log.push('sign=' + vis('[alt="Under construction"]'), 'label=' + vis('[alt="Workshop"]'), 'open=' + vis('.open-sign'));
+  log.push('classes=' + door.className);
+  const d = document.createElement('div'); d.id = 'testlog';
+  d.style.cssText = 'position:fixed;left:0;top:0;z-index:99999;background:#000;color:#0f0;font:12px monospace;padding:4px';
+  d.textContent = log.join(' | '); document.body.appendChild(d);
+}, 1500));
+</script>
+</body>
+</html>
