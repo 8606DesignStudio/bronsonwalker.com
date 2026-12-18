@@ -539,70 +539,127 @@ const overlayHandlers = {
                     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); activate(); }
                 });
 
-                // Walk in: the whole scene, room photo and all, comes toward you as one,
-                // zooming into a point at head height, with footsteps. As the door frame
-                // passes out of view you cross the membrane in a flash and arrive inside.
+                // Pulled in: on click the whole scene lunges toward the door in about half
+                // a second, smearing into streaks that fly out from the doorway (a zoom
+                // blur), with a rising suck. At the membrane it bloops, and the streaks
+                // snap back into the room photo. Drawn on a canvas over the scene.
                 function walkIn() {
                     walking = true;
                     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-                    const inside = new Image();
-                    inside.src = doorway.inside;
+                    const load = src => { const im = new Image(); im.src = src; return im.decode().catch(() => {}).then(() => im); };
+                    Promise.all([load(scene.image), load(doorway.photo), load(doorway.inside)]).then(([bg, far, room]) => {
+                        if (reduce) { playMembrane(); navigate(doorway.target); walking = false; return; }
 
-                    // everything but the buttons moves together
-                    const rig = document.createElement('div');
-                    rig.className = 'walk-rig';
-                    rig.style.transformOrigin = `${fx}% ${fy}%`;
-                    const moved = [...container.children].filter(el => el.tagName !== 'BUTTON').map(el => {
-                        const mark = document.createComment('');
-                        el.replaceWith(mark);
-                        rig.appendChild(el);
-                        return [el, mark];
-                    });
-                    container.appendChild(rig);
-                    container.classList.add('walking');
-
-                    const arrive = document.createElement('div');
-                    arrive.className = 'walk-arrive';
-                    arrive.innerHTML = '<div class="walk-flash"></div><div class="walkin-ripple"></div>';
-                    Object.assign(arrive.querySelector('.walkin-ripple').style, { left: fx + '%', top: fy + '%' });
-                    arrive.prepend(inside);
-                    container.appendChild(arrive);
-
-                    const finish = () => {
-                        navigate(doorway.target);
-                        requestAnimationFrame(() => {
-                            moved.forEach(([el, mark]) => mark.replaceWith(el));
-                            rig.remove(); arrive.remove();
-                            container.classList.remove('walking');
-                            walking = false;
+                        // everything but the buttons zooms together
+                        const rig = document.createElement('div');
+                        rig.className = 'walk-rig';
+                        rig.style.transformOrigin = `${fx}% ${fy}%`;
+                        const moved = [...container.children].filter(el => el.tagName !== 'BUTTON').map(el => {
+                            const mark = document.createComment('');
+                            el.replaceWith(mark);
+                            rig.appendChild(el);
+                            return [el, mark];
                         });
-                    };
+                        container.appendChild(rig);
+                        container.classList.add('walking');
 
-                    inside.decode().catch(() => {}).then(() => {
-                        if (reduce) { playMembrane(); finish(); return; }
-                        // Walking at a steady pace toward the door: the frame grows as 1/distance.
-                        const WALK = 3200;                 // ms from first step to the membrane
+                        // the canvas carries the blur, the streaks and the landing
+                        const box = container.getBoundingClientRect();
+                        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                        const W = Math.round(box.width * dpr), H = Math.round(box.height * dpr);
+                        const cv = document.createElement('canvas');
+                        cv.className = 'walk-canvas';
+                        cv.width = W; cv.height = H;
+                        container.appendChild(cv);
+                        const ctx = cv.getContext('2d');
+                        const px = fx / 100 * W, py = fy / 100 * H;
+
+                        // object-fit: cover, top aligned, like the scene photos
+                        const coverTop = (c, im) => {
+                            const k = Math.max(W / im.naturalWidth, H / im.naturalHeight);
+                            const w = im.naturalWidth * k, h = im.naturalHeight * k;
+                            c.drawImage(im, (W - w) / 2, 0, w, h);
+                        };
+                        // a still of the scene with the door open, to smear
+                        const still = document.createElement('canvas');
+                        still.width = W; still.height = H;
+                        const sc = still.getContext('2d');
+                        coverTop(sc, bg);
+                        sc.save();
+                        sc.scale(W / 100, H / 100);
+                        sc.clip(new Path2D(doorShape.getAttribute('d')));
+                        sc.setTransform(1, 0, 0, 1, 0, 0);
+                        sc.drawImage(far, 0, 0, W, H);
+                        sc.restore();
+                        const roomStill = document.createElement('canvas');
+                        roomStill.width = W; roomStill.height = H;
+                        coverTop(roomStill.getContext('2d'), room);
+
+                        const drawAt = (src, k, alpha) => {
+                            ctx.globalAlpha = alpha;
+                            ctx.setTransform(k, 0, 0, k, px * (1 - k), py * (1 - k));
+                            ctx.drawImage(src, 0, 0);
+                        };
+                        // streaks flying out from the doorway
+                        const diag = Math.hypot(W, H);
+                        const streaks = Array.from({ length: 160 }, () => ({
+                            a: Math.random() * Math.PI * 2,
+                            r: (0.04 + Math.random() * 0.75) * diag,
+                            w: (0.6 + Math.random() * 1.8) * dpr,
+                            hue: Math.random() < 0.7 ? '200,228,255' : '255,214,160'
+                        }));
+                        const drawStreaks = (grow, len, alpha) => {
+                            ctx.setTransform(1, 0, 0, 1, 0, 0);
+                            ctx.lineCap = 'round';
+                            for (const s of streaks) {
+                                const r0 = s.r * grow, r1 = r0 * (1 + len);
+                                const c = Math.cos(s.a), si = Math.sin(s.a);
+                                ctx.globalAlpha = alpha * Math.min(1, r0 / (0.15 * diag));
+                                ctx.strokeStyle = `rgb(${s.hue})`;
+                                ctx.lineWidth = s.w;
+                                ctx.beginPath();
+                                ctx.moveTo(px + c * r0, py + si * r0);
+                                ctx.lineTo(px + c * r1, py + si * r1);
+                                ctx.stroke();
+                            }
+                        };
+
                         // how big the scene gets: enough for every edge of the doorway to leave the view
                         const need = (p, a, b) => Math.max(p / Math.max(p - a, 0.5), (100 - p) / Math.max(b - p, 0.5));
-                        const END = Math.min(8, Math.max(3, 1.1 * Math.max(need(fx, 37.5, 65.96), need(fy, 24, 88.5))));
-                        const REACH = 1 - 1 / END;         // share of the distance covered by then
-                        const STEPS = [150, 950, 1750, 2550];
-                        let stepped = 0, crossed = false, t0 = null;
+                        const END = Math.min(8, Math.max(3, 1.15 * Math.max(need(fx, 37.5, 65.96), need(fy, 24, 88.5))));
+                        const LUNGE = 420, SNAP = 240;     // ms: pulled in, then the streaks snap back into the room
+                        let t0 = null, crossed = false;
+                        playSuck(LUNGE / 1000);
                         const frame = now => {
                             if (t0 === null) t0 = now;
-                            const t = Math.min(now - t0, WALK);
-                            const d = 1 - REACH * t / WALK;              // distance left to the door
-                            const s = 1 / d;                              // scene scale
-                            const bob = Math.sin(t / 800 * Math.PI * 2) * 0.25;   // a little head bob, in % of height
-                            rig.style.transform = `translateY(${bob}%) scale(${s})`;
-                            while (stepped < STEPS.length && t >= STEPS[stepped]) playFootstep(stepped++);
-                            if (t < WALK) { requestAnimationFrame(frame); return; }
-                            if (!crossed) {
-                                crossed = true;
-                                playMembrane();
-                                arrive.classList.add('crossing');
-                                setTimeout(finish, 600);
+                            const t = now - t0;
+                            ctx.setTransform(1, 0, 0, 1, 0, 0);
+                            ctx.clearRect(0, 0, W, H);
+                            if (t < LUNGE) {
+                                const u = t / LUNGE, e = u * u * u;          // slow start, then whipped in
+                                const s = 1 + (END - 1) * e;
+                                const blur = Math.min(1, 3 * u * u);         // the smear grows with speed
+                                rig.style.transform = `scale(${s})`;
+                                for (let i = 6; i >= 1; i--) drawAt(still, s * (1 + 0.07 * i * blur), 0.2 * blur);
+                                drawStreaks(1 + 1.5 * e, 0.15 + 2.2 * blur, 0.85 * blur);
+                            } else {
+                                if (!crossed) { crossed = true; playMembrane(); }
+                                const u = Math.min(1, (t - LUNGE) / SNAP), back = (1 - u) * (1 - u);
+                                drawAt(roomStill, 1 + 0.6 * back, 1);
+                                for (let i = 5; i >= 1; i--) drawAt(roomStill, (1 + 0.6 * back) * (1 + 0.08 * i * back), 0.22 * back);
+                                drawStreaks(1 + 1.5 * back, 2.4 * back, 0.85 * back);
+                                if (u >= 1) {
+                                    navigate(doorway.target);
+                                    requestAnimationFrame(() => {
+                                        moved.forEach(([el, mark]) => mark.replaceWith(el));
+                                        rig.remove(); cv.remove();
+                                        container.classList.remove('walking');
+                                        walking = false;
+                                    });
+                                    return;
+                                }
                             }
+                            requestAnimationFrame(frame);
                         };
                         requestAnimationFrame(frame);
                     });
@@ -688,22 +745,22 @@ function playDoorFizz() {
         n.start(t); n.stop(t + 0.9); lfo.start(t); lfo.stop(t + 0.9); s.start(t); s.stop(t + 0.62);
     } catch (e) {}
 }
-// A footstep on wooden boards: a soft low thud with a short scuff.
-function playFootstep(i) {
+// Being pulled in: a rising, hollow suck, like air rushing into something.
+function playSuck(secs) {
     try {
         const ctx = walkAudio(), t = ctx.currentTime, out = getDoorCompressor();
-        const pitch = i % 2 ? 0.92 : 1;
+        const n = noiseSource(ctx, secs + 0.1), bp = ctx.createBiquadFilter(), g = ctx.createGain();
+        bp.type = 'bandpass'; bp.Q.value = 2.2;
+        bp.frequency.setValueAtTime(220, t); bp.frequency.exponentialRampToValueAtTime(3200, t + secs);
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.16, t + secs * 0.95);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + secs + 0.06);
+        n.connect(bp); bp.connect(g); g.connect(out); n.start(t); n.stop(t + secs + 0.1);
         const o = ctx.createOscillator(), og = ctx.createGain();
         o.type = 'sine';
-        o.frequency.setValueAtTime(95 * pitch, t); o.frequency.exponentialRampToValueAtTime(48 * pitch, t + 0.12);
-        og.gain.setValueAtTime(0.0001, t); og.gain.linearRampToValueAtTime(0.2, t + 0.008);
-        og.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
-        o.connect(og); og.connect(out); o.start(t); o.stop(t + 0.18);
-        const n = noiseSource(ctx, 0.12), bp = ctx.createBiquadFilter(), ng = ctx.createGain();
-        bp.type = 'bandpass'; bp.frequency.value = 750 * pitch; bp.Q.value = 0.9;
-        ng.gain.setValueAtTime(0.0001, t); ng.gain.linearRampToValueAtTime(0.07, t + 0.006);
-        ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
-        n.connect(bp); bp.connect(ng); ng.connect(out); n.start(t); n.stop(t + 0.12);
+        o.frequency.setValueAtTime(70, t); o.frequency.exponentialRampToValueAtTime(420, t + secs);
+        og.gain.setValueAtTime(0.0001, t); og.gain.exponentialRampToValueAtTime(0.07, t + secs * 0.9);
+        og.gain.exponentialRampToValueAtTime(0.0001, t + secs + 0.05);
+        o.connect(og); og.connect(out); o.start(t); o.stop(t + secs + 0.08);
     } catch (e) {}
 }
 // Through the membrane: a soft whoosh and a bloop.
