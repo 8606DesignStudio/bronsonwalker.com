@@ -66,19 +66,22 @@ jobs:
             echo "::error::DEPLOY_KEY isn't a usable private key. Paste the whole private key file, from the BEGIN line to the END line, with no passphrase."
             exit 1
           fi
+          # One shared connection for the whole run (fewer logins for the server's
+          # firewall to count), and the host key is learned on first connect.
+          printf 'Host site\n  HostName %s\n  Port %s\n  User %s\n  IdentityFile ~/.ssh/deploy_key\n  IdentitiesOnly yes\n  BatchMode yes\n  ConnectTimeout 25\n  StrictHostKeyChecking accept-new\n  ServerAliveInterval 15\n  ControlMaster auto\n  ControlPath ~/.ssh/cm-%%r@%%h-%%p\n  ControlPersist 10m\n' \
+            "$HOST" "$PORT" "$USERNAME" > ~/.ssh/config
           ok=
-          for i in 1 2 3; do
-            if ssh-keyscan -T 15 -p "$PORT" -H "$HOST" >> ~/.ssh/known_hosts 2>/dev/null && [ -s ~/.ssh/known_hosts ]; then ok=1; break; fi
-            sleep 5
+          for wait in 10 20 40 0; do
+            if err=$(ssh site true 2>&1); then ok=1; break; fi
+            echo "Connection attempt failed: $err"
+            case "$err" in *"Permission denied"*) break;; esac
+            [ "$wait" -gt 0 ] && sleep "$wait"
           done
           if [ -z "$ok" ]; then
-            echo "::error::Couldn't reach SSH on the server at port $PORT from GitHub. Check the DEPLOY_HOST address, and that the server's firewall lets SSH in from anywhere, not only from your home."
-            exit 1
-          fi
-          printf 'Host site\n  HostName %s\n  Port %s\n  User %s\n  IdentityFile ~/.ssh/deploy_key\n  IdentitiesOnly yes\n  BatchMode yes\n  ConnectTimeout 20\n' \
-            "$HOST" "$PORT" "$USERNAME" > ~/.ssh/config
-          if ! ssh site true; then
-            echo "::error::The server turned down the key. Check that the public half of the deploy key is in ~/.ssh/authorized_keys for that user."
+            case "$err" in
+              *"Permission denied"*) echo "::error::The server turned down the key. Check that the public half of the deploy key is in ~/.ssh/authorized_keys for that user.";;
+              *) echo "::error::Couldn't reach SSH on the server at port $PORT from GitHub after four tries. Check the DEPLOY_HOST address, and that the server's firewall lets SSH in from anywhere, not only from your home.";;
+            esac
             exit 1
           fi
           echo "Connected to the server."
