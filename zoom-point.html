@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Pick the zoom point</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #000; color: #F5B800; font-family: system-ui, sans-serif; min-height: 100vh;
+         display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 12px; }
+  #frame { position: relative; width: min(100vw - 24px, (100vh - 140px) * 16 / 9); aspect-ratio: 16 / 9;
+           overflow: hidden; cursor: crosshair; }
+  #scene { position: absolute; inset: 0; transform-origin: 50% 50%; }
+  #scene img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+  #scene svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .mark { position: absolute; width: 34px; height: 34px; transform: translate(-50%, -50%); pointer-events: none; }
+  .mark::before, .mark::after { content: ''; position: absolute; background: #F5B800; box-shadow: 0 0 4px #000; }
+  .mark::before { left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; }
+  .mark::after { top: 50%; left: 0; right: 0; height: 2px; margin-top: -1px; }
+  #now { opacity: 0.35; }
+  #now::before, #now::after { background: #4bb8e9; }
+  #pick { display: none; }
+  #bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; font-size: 16px; }
+  #readout { font-family: ui-monospace, monospace; font-size: 18px; min-width: 15em; text-align: center; }
+  button, a.btn { font: 700 15px system-ui, sans-serif; color: #F5B800; background: #000; border: 1.5px solid #F5B800;
+                  border-radius: 6px; padding: 4px 12px; cursor: pointer; text-decoration: none; }
+  button:disabled { opacity: 0.4; cursor: default; }
+  #hint { color: #9fb4c0; font-size: 14px; text-align: center; }
+</style>
+</head>
+<body>
+  <div id="frame">
+    <div id="scene">
+      <img src="assets/cockpitDoor.png" alt="">
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+        <defs><clipPath id="clip"><path d="M 37.5 50.5 C 37.5 35 44.5 24 51.73 24 C 59 24 65.96 35 65.96 50.5 L 65.96 82 L 62.5 88.5 L 40.96 88.5 L 37.5 82 Z"/></clipPath></defs>
+        <image href="assets/shop/walk-2-mid.jpg" x="0" y="0" width="100" height="100" preserveAspectRatio="none" clip-path="url(#clip)"/>
+      </svg>
+    </div>
+    <div class="mark" id="now" title="current zoom point"></div>
+    <div class="mark" id="pick"></div>
+  </div>
+  <div id="bar">
+    <span id="readout">Click the spot to zoom toward</span>
+    <button id="copy" disabled>Copy</button>
+    <button id="preview" disabled>Preview zoom</button>
+    <a class="btn" id="try" href="index.html" target="_blank" hidden>Try it on the site</a>
+  </div>
+  <p id="hint">The blue cross is the point the site uses now. Copy your point and paste it to Claude.</p>
+<script>
+  const CURRENT = { x: 56.51, y: 31.57 };
+  const frame = document.getElementById('frame'), scene = document.getElementById('scene');
+  const now = document.getElementById('now'), pick = document.getElementById('pick');
+  const readout = document.getElementById('readout'), copyBtn = document.getElementById('copy');
+  const previewBtn = document.getElementById('preview'), tryLink = document.getElementById('try');
+  now.style.left = CURRENT.x + '%'; now.style.top = CURRENT.y + '%';
+  let point = null, zooming = false;
+  frame.addEventListener('click', e => {
+    if (zooming) return;
+    const r = frame.getBoundingClientRect();
+    const x = +((e.clientX - r.left) / r.width * 100).toFixed(2);
+    const y = +((e.clientY - r.top) / r.height * 100).toFixed(2);
+    point = { x, y };
+    pick.style.display = 'block'; pick.style.left = x + '%'; pick.style.top = y + '%';
+    readout.textContent = `Zoom point: x ${x}%, y ${y}%`;
+    copyBtn.disabled = previewBtn.disabled = false;
+    copyBtn.textContent = 'Copy';
+    tryLink.href = `index.html?zoom=${x},${y}`; tryLink.hidden = false;
+  });
+  copyBtn.addEventListener('click', async () => {
+    const text = `Zoom point: x ${point.x}%, y ${point.y}%`;
+    try { await navigator.clipboard.writeText(text); copyBtn.textContent = 'Copied'; }
+    catch { prompt('Copy this:', text); }
+  });
+  previewBtn.addEventListener('click', () => {
+    if (!point || zooming) return;
+    zooming = true; pick.style.display = now.style.display = 'none';
+    scene.style.transformOrigin = `${point.x}% ${point.y}%`;
+    const T = 2500, END = 5; let t0 = null;
+    const step = ts => {
+      if (t0 === null) t0 = ts;
+      const t = Math.min(ts - t0, T);
+      scene.style.transform = `scale(${1 / (1 - (1 - 1 / END) * t / T)})`;
+      if (t < T) return requestAnimationFrame(step);
+      setTimeout(() => {
+        scene.style.transform = ''; zooming = false;
+        pick.style.display = now.style.display = 'block';
+      }, 600);
+    };
+    requestAnimationFrame(step);
+  });
+</script>
+</body>
+</html>

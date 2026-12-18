@@ -397,9 +397,24 @@ body {
   object-fit: cover;
   object-position: top;
   opacity: 0;
-  transition: opacity 0.28s ease-out;
+  transition: opacity 0.2s ease-out 0.12s;
 }
 .walk-arrive.crossing img { opacity: 1; }
+/* passing through the membrane: a soft blue-white flash that hides the change of photo */
+@keyframes walkFlash {
+  0%   { opacity: 0; }
+  35%  { opacity: 0.9; }
+  100% { opacity: 0; }
+}
+.walk-flash {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  opacity: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, rgba(235, 245, 255, 0.95) 0%, rgba(170, 215, 255, 0.85) 55%, rgba(190, 165, 255, 0.75) 100%);
+}
+.walk-arrive.crossing .walk-flash { animation: walkFlash 0.55s ease-out forwards; }
 /* the membrane giving way: a ring that bursts outward */
 @keyframes membraneRipple {
   0%   { opacity: 0.95; transform: translate(-50%, -50%) scale(0.15); }
@@ -407,6 +422,7 @@ body {
 }
 .walkin-ripple {
   position: absolute;
+  z-index: 2;
   left: 56.5%;
   top: 31.5%;
   width: 40%;
